@@ -1,4 +1,4 @@
-import type { TMDBSeason, EpisodeProgress, StatusKey } from "./schema"
+import type { ShowSeason, EpisodeProgress, StatusKey } from "./schema"
 import { isEpisodeAired } from "./episode-utils"
 
 export function isEpisodeWatched(
@@ -13,7 +13,7 @@ export function isEpisodeWatched(
 }
 
 export function hasUnwatchedEpisodesBefore(
-  seasons: TMDBSeason[] | undefined,
+  seasons: ShowSeason[] | undefined,
   progress: EpisodeProgress[] | undefined,
   targetSeason: number,
   targetEpisode: number
@@ -57,7 +57,7 @@ export function hasUnwatchedEpisodesBefore(
 }
 
 export function buildEpisodesToMark(
-  seasons: TMDBSeason[] | undefined,
+  seasons: ShowSeason[] | undefined,
   progress: EpisodeProgress[] | undefined,
   targetSeason: number,
   targetEpisode: number
@@ -110,7 +110,7 @@ export function buildEpisodesToMark(
 }
 
 export function buildEpisodesToUnmark(
-  seasons: TMDBSeason[] | undefined,
+  seasons: ShowSeason[] | undefined,
   progress: EpisodeProgress[] | undefined,
   targetSeason: number,
   targetEpisode: number
@@ -165,7 +165,7 @@ export function buildEpisodesToUnmark(
 // Last aired episode across a show, walking seasons from the end. Skips
 // specials (season 0). Returns null when nothing has aired yet.
 export function findLastAiredEpisode(
-  seasons: TMDBSeason[] | undefined
+  seasons: ShowSeason[] | undefined
 ): { season: number; episode: number } | null {
   if (!seasons) return null
   const ordered = [...seasons]
@@ -188,17 +188,18 @@ export function findLastAiredEpisode(
 // Used by the server after every progress change, and by the web client when
 // resuming a stopped show so both agree on where the show lands.
 export function inferShowStatus({
-  tmdbStatus,
+  productionStatus,
   watchedEpisodes,
   totalAiredEpisodes,
 }: {
-  tmdbStatus: string | null | undefined
+  productionStatus: string | null | undefined
   watchedEpisodes: number
   totalAiredEpisodes: number
 }): StatusKey {
   if (watchedEpisodes === 0) return "want_to_watch"
 
-  const isShowEnded = tmdbStatus === "Ended" || tmdbStatus === "Canceled"
+  const isShowEnded =
+    productionStatus === "Ended" || productionStatus === "Canceled"
   const allAiredWatched =
     totalAiredEpisodes > 0 && watchedEpisodes >= totalAiredEpisodes
 

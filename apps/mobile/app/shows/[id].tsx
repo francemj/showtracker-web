@@ -17,7 +17,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage"
 import { apiRequest } from "@showtracker/api-client"
 import type {
   ShowWithProgress,
-  TMDBSeason,
+  ShowSeason,
   EpisodeProgress,
 } from "@showtracker/shared"
 import { imageUrl } from "@showtracker/shared"
@@ -117,7 +117,7 @@ export default function ShowDetailScreen() {
     enabled: !!id,
   })
 
-  const { data: seasons } = useQuery<TMDBSeason[]>({
+  const { data: seasons } = useQuery<ShowSeason[]>({
     queryKey: ["/api/shows", id, "seasons"],
     enabled: !!id,
   })

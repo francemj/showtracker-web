@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, it, mock } from "node:test"
 import assert from "node:assert/strict"
-import type { EpisodeProgress, TMDBSeason } from "./schema"
+import type { EpisodeProgress, ShowSeason } from "./schema"
 import {
   buildEpisodesToMark,
   buildEpisodesToUnmark,
@@ -40,7 +40,7 @@ function episode(episodeNumber: number, airDate: string) {
 function season(
   seasonNumber: number,
   episodes: ReturnType<typeof episode>[]
-): TMDBSeason {
+): ShowSeason {
   return {
     id: `s${seasonNumber}`,
     season_number: seasonNumber,
@@ -259,7 +259,7 @@ describe("inferShowStatus", () => {
   it("is want_to_watch when nothing has been watched", () => {
     assert.equal(
       inferShowStatus({
-        tmdbStatus: "Returning Series",
+        productionStatus: "Returning Series",
         watchedEpisodes: 0,
         totalAiredEpisodes: 10,
       }),
@@ -270,7 +270,7 @@ describe("inferShowStatus", () => {
   it("is watching when some but not all aired episodes are watched", () => {
     assert.equal(
       inferShowStatus({
-        tmdbStatus: "Returning Series",
+        productionStatus: "Returning Series",
         watchedEpisodes: 4,
         totalAiredEpisodes: 10,
       }),
@@ -281,7 +281,7 @@ describe("inferShowStatus", () => {
   it("is caught_up when an ongoing show has no aired episodes left", () => {
     assert.equal(
       inferShowStatus({
-        tmdbStatus: "Returning Series",
+        productionStatus: "Returning Series",
         watchedEpisodes: 10,
         totalAiredEpisodes: 10,
       }),
@@ -290,10 +290,10 @@ describe("inferShowStatus", () => {
   })
 
   it("is completed when a finished show has been fully watched", () => {
-    for (const tmdbStatus of ["Ended", "Canceled"]) {
+    for (const productionStatus of ["Ended", "Canceled"]) {
       assert.equal(
         inferShowStatus({
-          tmdbStatus,
+          productionStatus,
           watchedEpisodes: 10,
           totalAiredEpisodes: 10,
         }),
@@ -307,7 +307,7 @@ describe("inferShowStatus", () => {
     // watched show is caught_up rather than completed.
     assert.equal(
       inferShowStatus({
-        tmdbStatus: null,
+        productionStatus: null,
         watchedEpisodes: 10,
         totalAiredEpisodes: 10,
       }),
@@ -319,7 +319,7 @@ describe("inferShowStatus", () => {
     // Possible after a show's episode list is revised downward.
     assert.equal(
       inferShowStatus({
-        tmdbStatus: "Returning Series",
+        productionStatus: "Returning Series",
         watchedEpisodes: 12,
         totalAiredEpisodes: 10,
       }),
@@ -332,7 +332,7 @@ describe("inferShowStatus", () => {
     // "all aired episodes watched" and complete the show.
     assert.equal(
       inferShowStatus({
-        tmdbStatus: "Ended",
+        productionStatus: "Ended",
         watchedEpisodes: 3,
         totalAiredEpisodes: 0,
       }),

@@ -21,7 +21,7 @@ import { useRouter, useNavigation } from "expo-router"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useBottomTabBarHeight } from "expo-router/js-tabs"
 import { apiRequest } from "@showtracker/api-client"
-import type { TMDBShow, UserShow, SearchResponse } from "@showtracker/shared"
+import type { ShowSearchResult, UserShow, SearchResponse } from "@showtracker/shared"
 import { imageUrl } from "@showtracker/shared"
 import {
   useAppTheme,
@@ -51,7 +51,7 @@ function SearchResultRow({
   onAdd,
   isPending,
 }: {
-  show: TMDBShow
+  show: ShowSearchResult
   userShow: UserShow | undefined
   onAdd: (showId: string, status?: string) => void
   isPending: boolean

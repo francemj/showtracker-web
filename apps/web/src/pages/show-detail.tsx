@@ -21,7 +21,7 @@ import { useTheme } from "@/components/theme-provider"
 import { Star, Check, ChevronLeft } from "lucide-react"
 import {
   ShowWithProgress,
-  TMDBSeason,
+  ShowSeason,
   isEpisodeAired,
   formatAirDate,
   isEpisodeWatched as isEpisodeWatchedShared,
@@ -88,7 +88,7 @@ export default function ShowDetail() {
     if (show?.name) document.title = `${show.name} · Showtracker`
   }, [show?.name])
 
-  const { data: seasons, isLoading: seasonsLoading } = useQuery<TMDBSeason[]>({
+  const { data: seasons, isLoading: seasonsLoading } = useQuery<ShowSeason[]>({
     queryKey: ["/api/shows", id, "seasons"],
     enabled: !!id,
   })

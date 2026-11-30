@@ -35,7 +35,7 @@ import {
 } from "./lib/catalog"
 import type { ProviderSeason, ProviderShow } from "./lib/providers"
 import { toSearchPayload, toSeasonPayload } from "./lib/providers/wire"
-import type { TMDBSeason } from "../packages/shared/schema"
+import type { ShowSeason } from "../packages/shared/schema"
 import {
   APP_URL,
   consumePasswordResetToken,
@@ -186,7 +186,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     skip: (req) => !req.path.startsWith("/api"),
   })
 
-  // Tighter limit on search (TMDB calls are expensive)
+  // Tighter limit on search (provider calls are expensive)
   const searchLimiter = rateLimit({
     windowMs: 60 * 1000,
     max: 30,
@@ -794,7 +794,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   )
 
-  // Validate status for user's shows (refreshes TMDB data, caches episodes, re-runs inference)
+  // Validate status for user's shows (refreshes provider data, caches episodes, re-runs inference)
   app.post(
     "/api/user/shows/validate-status",
     authMiddleware,
@@ -832,7 +832,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       })
 
       // A single show is cheap enough to finish inline, especially now that
-      // TMDB responses are cached. Answering with the real result lets the
+      // provider responses are cached. Answering with the real result lets the
       // client refetch once, on a fact, instead of guessing with a timer.
       if (targetShowId !== undefined) {
         try {
@@ -1293,7 +1293,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // The episodes table already holds everything this endpoint returns,
         // and every write path keeps it current. Serving from it turns one
         // request per season into a single query — for a 38-season show that
-        // is 38 TMDB round trips replaced by one.
+        // is 38 provider round trips replaced by one.
         const cachedSeasons = await readSeasonsFromCache(showId, seasonNums)
         if (cachedSeasons) {
           return res.json(cachedSeasons)
@@ -1770,7 +1770,7 @@ async function batchShowProgress(
         )
       : null
 
-    // Fall back to the unfiltered TMDB episode count if we don't have
+    // Fall back to the provider's unfiltered episode count if we don't have
     // cached episodes yet, so we don't regress to "0/1" for such shows.
     const watchedEpisodes = airedKeys
       ? Array.from(watched).filter((key) => airedKeys.has(key)).length
@@ -2170,7 +2170,7 @@ async function markShowEpisodesWatched(
   }
 }
 
-// Returns a specific episode's air date, refreshing that season from TMDB if
+// Returns a specific episode's air date, refreshing that season from the provider if
 // it's missing from the cache (handles shows whose cache is stale/partial,
 // which ensureEpisodesCached's whole-show check won't catch). Returns null if
 // the episode can't be found even after a live check.
@@ -2232,12 +2232,12 @@ async function needsEpisodeRefresh(
 }
 
 // Rebuild the seasons payload from the episodes table. Returns null when the
-// cache can't stand in for TMDB — no rows at all, or a season missing entirely
+// cache can't stand in for the provider — no rows at all, or a season missing entirely
 // (a newly announced season won't be there yet).
 async function readSeasonsFromCache(
   showId: string,
   seasonNums: number[]
-): Promise<TMDBSeason[] | null> {
+): Promise<ShowSeason[] | null> {
   // The rows come back camelCase; this builds the API's published season
   // shape directly, the same one toSeasonPayload produces from a provider.
   let rows: {
@@ -2300,7 +2300,7 @@ async function readSeasonsFromCache(
   }))
 }
 
-// Ensure episodes are cached for a show (fetches from TMDB if missing). No-op if already cached.
+// Ensure episodes are cached for a show (fetches from the provider if missing). No-op if already cached.
 async function ensureEpisodesCached(showId: string): Promise<void> {
   const [cachedCount] = await db
     .select({ value: sql<number>`count(*)::int` })
@@ -2466,7 +2466,7 @@ async function updateInferredStatus(
 
     let totalAiredEpisodes = await countAired()
 
-    // If no episodes cached yet, try to fetch and cache from TMDB, then re-query
+    // If no episodes cached yet, try to fetch and cache from the provider, then re-query
     if (totalAiredEpisodes === 0) {
       await ensureEpisodesCached(showId)
       totalAiredEpisodes = await countAired()
@@ -2480,7 +2480,7 @@ async function updateInferredStatus(
 
     // Determine new status based on aired episodes
     const newStatus = inferShowStatus({
-      tmdbStatus: show.status,
+      productionStatus: show.status,
       watchedEpisodes: watchedCount,
       totalAiredEpisodes,
     })

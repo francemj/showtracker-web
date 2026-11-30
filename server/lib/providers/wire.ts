@@ -1,17 +1,23 @@
-import type { TMDBSeason, TMDBShow } from "../../../packages/shared/schema"
+import type {
+  ShowSeason,
+  ShowSearchResult,
+} from "../../../packages/shared/schema"
 import type { ProviderSeason, ProviderShow } from "./types"
 
 /**
  * Serializers for the API's response shape.
  *
- * Both clients read snake_case fields that originally came straight from
- * TMDB's payloads, so that shape is now our published contract rather than an
+ * Both clients read snake_case fields that originally came straight from the
+ * first provider's payloads, so that shape is now our published contract, not an
  * implementation detail. These functions are the only place the internal
  * camelCase types are converted back to it — a provider swap changes what
  * feeds them, not what they emit.
  */
 
-export function toSearchPayload(show: ProviderShow, id: string): TMDBShow {
+export function toSearchPayload(
+  show: ProviderShow,
+  id: string
+): ShowSearchResult {
   return {
     id,
     name: show.name,
@@ -31,7 +37,7 @@ export function toSearchPayload(show: ProviderShow, id: string): TMDBShow {
 export function toSeasonPayload(
   showId: string,
   season: ProviderSeason
-): TMDBSeason {
+): ShowSeason {
   return {
     id: `${showId}-${season.seasonNumber}`,
     season_number: season.seasonNumber,

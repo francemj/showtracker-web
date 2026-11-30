@@ -198,7 +198,7 @@ export type PaginatedShowsResponse = {
 }
 
 export type SearchResponse = {
-  results: TMDBShow[]
+  results: ShowSearchResult[]
   page: number
   totalPages: number
   totalResults: number
@@ -233,7 +233,7 @@ export type ShowWithProgress = PublicShow & {
   nextEpisode?: NextEpisode
 }
 
-export type TMDBShow = {
+export type ShowSearchResult = {
   id: string
   name: string
   overview: string
@@ -247,7 +247,7 @@ export type TMDBShow = {
   genres?: Array<{ id: number; name: string }>
 }
 
-export type TMDBSeason = {
+export type ShowSeason = {
   /**
    * Ours, not the provider's: "<showId>-<season>". The seasons endpoint can
    * answer from the episodes table or from the provider, and those two paths
@@ -262,11 +262,11 @@ export type TMDBSeason = {
   poster_path: string | null
   air_date: string
   episode_count: number
-  episodes?: TMDBEpisode[]
+  episodes?: SeasonEpisode[]
 }
 
-export type TMDBEpisode = {
-  /** Ours: "<showId>-<season>-<episode>". See TMDBSeason.id. */
+export type SeasonEpisode = {
+  /** Ours: "<showId>-<season>-<episode>". See ShowSeason.id. */
   id: string
   episode_number: number
   season_number: number

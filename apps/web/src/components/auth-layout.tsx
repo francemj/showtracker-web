@@ -1,7 +1,7 @@
 import { ReactNode } from "react"
 
 /**
- * The artwork is built from theme tokens rather than TMDB posters: these
+ * The artwork is built from theme tokens rather than show posters: these
  * screens render before there is a session to fetch anything with, and a grid
  * of placeholder tiles reads as a stuck loading state.
  */

@@ -1,4 +1,4 @@
-// TMDB gives a date with no time and no timezone ("2026-08-25"), and that date
+// Air dates arrive with no time and no timezone ("2026-08-25"), and that date
 // is the original network's local air date. `new Date("2026-08-25")` parses it
 // as UTC midnight, which is the earliest instant that date exists anywhere —
 // so west of UTC it lands on the previous evening (5pm PT / 8pm ET the day
@@ -6,8 +6,8 @@
 // early. Parsing to local midnight instead keeps the calendar date intact
 // wherever it is read.
 //
-// We still cannot know the hour an episode drops, because TMDB does not carry
-// one, so "aired" means "the air date has arrived where you are".
+// We still cannot know the hour an episode drops, because the provider does
+// not carry one, so "aired" means "the air date has arrived where you are".
 export function parseAirDate(airDate: string | null | undefined): Date | null {
   if (!airDate) return null
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(airDate)

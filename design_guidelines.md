@@ -110,7 +110,7 @@
 ## Images
 **Show Posters**: Critical throughout the application
 - Display prominently in all show cards (2:3 aspect ratio)
-- Source from TMDB API
+- Source from the metadata provider
 - Fallback placeholder for missing posters
 - Lazy loading implementation
 
