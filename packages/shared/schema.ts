@@ -219,7 +219,14 @@ export type TMDBShow = {
 }
 
 export type TMDBSeason = {
-  id: number
+  /**
+   * Ours, not the provider's: "<showId>-<season>". The seasons endpoint can
+   * answer from the episodes table or from the provider, and those two paths
+   * have no identifier in common — the episodes table never stored the
+   * provider's. A value derived from the numbers both paths do have is stable
+   * across them, and across a change of provider.
+   */
+  id: string
   season_number: number
   name: string
   overview: string
@@ -230,7 +237,8 @@ export type TMDBSeason = {
 }
 
 export type TMDBEpisode = {
-  id: number
+  /** Ours: "<showId>-<season>-<episode>". See TMDBSeason.id. */
+  id: string
   episode_number: number
   season_number: number
   name: string

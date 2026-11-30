@@ -26,7 +26,7 @@ afterEach(() => {
 
 function episode(episodeNumber: number, airDate: string) {
   return {
-    id: episodeNumber,
+    id: `e${episodeNumber}`,
     episode_number: episodeNumber,
     season_number: 0,
     name: `Episode ${episodeNumber}`,
@@ -42,7 +42,7 @@ function season(
   episodes: ReturnType<typeof episode>[]
 ): TMDBSeason {
   return {
-    id: seasonNumber,
+    id: `s${seasonNumber}`,
     season_number: seasonNumber,
     name: `Season ${seasonNumber}`,
     overview: "",
