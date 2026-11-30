@@ -57,18 +57,14 @@ export default function ShowDetail() {
 
   useEffect(() => {
     if (!id || typeof sessionStorage === "undefined") return
-    const parsedShowId = parseInt(id, 10)
-    if (Number.isNaN(parsedShowId)) return
-    const storageKey = `statusValidationShow:${parsedShowId}`
+    const storageKey = `statusValidationShow:${id}`
     const raw = sessionStorage.getItem(storageKey)
     const last = raw ? parseInt(raw, 10) : 0
     if (last && Date.now() - last < SHOW_DETAIL_VALIDATE_STATUS_THROTTLE_MS)
       return
     // Single-show validation completes inline, so refetch on its result
     // rather than guessing when the work might have finished.
-    apiRequest("POST", "/api/user/shows/validate-status", {
-      showId: parsedShowId,
-    })
+    apiRequest("POST", "/api/user/shows/validate-status", { showId: id })
       .then(() => {
         sessionStorage.setItem(storageKey, String(Date.now()))
         invalidateStatusRelatedQueries()

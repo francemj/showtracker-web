@@ -854,7 +854,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     authMiddleware,
     async (req: AuthRequest, res: Response) => {
       try {
-        const { showId, initialStatus } = req.body
+        const { initialStatus } = req.body
+        // Both apps now send the id exactly as they received it, so a numeric
+        // id can arrive as a string.
+        const showId = Number(req.body.showId)
+        if (!Number.isInteger(showId) || showId <= 0) {
+          return res.status(400).json({ message: "Invalid showId" })
+        }
 
         const providerShow = await upsertShowFromProvider(showId)
 

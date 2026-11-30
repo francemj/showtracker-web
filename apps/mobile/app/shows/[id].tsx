@@ -144,9 +144,7 @@ export default function ShowDetailScreen() {
 
   useEffect(() => {
     if (!id) return
-    const parsedShowId = parseInt(id, 10)
-    if (Number.isNaN(parsedShowId)) return
-    const storageKey = `statusValidationShow:${parsedShowId}`
+    const storageKey = `statusValidationShow:${id}`
 
     let cancelled = false
     ;(async () => {
@@ -159,7 +157,7 @@ export default function ShowDetailScreen() {
         const res = await apiRequest(
           "POST",
           "/api/user/shows/validate-status",
-          { showId: parsedShowId }
+          { showId: id }
         )
         if (cancelled || !res.ok) return
         await AsyncStorage.setItem(storageKey, String(Date.now()))
@@ -308,7 +306,7 @@ export default function ShowDetailScreen() {
   const addShow = useMutation({
     mutationFn: (status: string) =>
       apiRequest("POST", "/api/user/shows", {
-        showId: Number(id),
+        showId: id,
         initialStatus: status,
       }),
     onSuccess: () => {
