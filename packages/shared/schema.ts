@@ -43,6 +43,25 @@ export const shows = pgTable("shows", {
   lastUpdated: timestamp("last_updated").defaultNow().notNull(),
 })
 
+/**
+ * The show columns the API sends. An allowlist rather than an exclusion, so a
+ * server-only column added later stays server-only unless it is added here.
+ */
+export const publicShowColumns = {
+  id: shows.id,
+  name: shows.name,
+  overview: shows.overview,
+  posterPath: shows.posterPath,
+  backdropPath: shows.backdropPath,
+  firstAirDate: shows.firstAirDate,
+  voteAverage: shows.voteAverage,
+  numberOfSeasons: shows.numberOfSeasons,
+  numberOfEpisodes: shows.numberOfEpisodes,
+  status: shows.status,
+  genres: shows.genres,
+  lastUpdated: shows.lastUpdated,
+}
+
 // User's show collection
 export const userShows = pgTable("user_shows", {
   id: text("id")
@@ -151,6 +170,8 @@ export type User = typeof users.$inferSelect
 
 export type Show = typeof shows.$inferSelect
 
+export type PublicShow = Pick<Show, keyof typeof publicShowColumns>
+
 export type UserShow = typeof userShows.$inferSelect
 
 export type Episode = typeof episodes.$inferSelect
@@ -197,7 +218,7 @@ export type ShowStats = {
   episodesWatched: number
 }
 
-export type ShowWithProgress = Show & {
+export type ShowWithProgress = PublicShow & {
   userShow?: UserShow
   watchedEpisodes?: number
   totalEpisodes?: number

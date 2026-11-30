@@ -18,6 +18,7 @@ import { db } from "./lib/db"
 import {
   deviceTokens,
   episodes,
+  publicShowColumns,
   shows,
   users,
   userShows,
@@ -1207,7 +1208,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
 
         const [show] = await db
-          .select()
+          .select(publicShowColumns)
           .from(shows)
           .where(eq(shows.id, showId))
           .limit(1)
@@ -1229,7 +1230,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
             numberOfEpisodes: fetched.numberOfEpisodes,
             status: fetched.status,
             genres: fetched.genres,
-            tmdbData: fetched.raw,
             lastUpdated: null,
             userShow: null,
             watchedEpisodes: 0,
@@ -1894,7 +1894,7 @@ async function getShowsWithProgress(
     const [total, joined] = await Promise.all([
       countOf(userShows, userShows.showId, where),
       db
-        .select({ us: userShows, show: shows })
+        .select({ us: userShows, show: publicShowColumns })
         .from(userShows)
         .innerJoin(shows, eq(shows.id, userShows.showId))
         .where(where)
@@ -1922,7 +1922,7 @@ async function getShowsWithProgress(
           addedAt: v.addedAt,
           updatedAt: v.updatedAt,
           lastWatchAt: v.lastWatchAt,
-          show: shows,
+          show: publicShowColumns,
         })
         .from(v)
         .innerJoin(shows, eq(shows.id, v.showId))
@@ -1951,7 +1951,7 @@ async function getShowsWithProgress(
           nextAirDate: v.nextAirDate,
           nextSeasonNumber: v.nextSeasonNumber,
           nextEpisodeNumber: v.nextEpisodeNumber,
-          show: shows,
+          show: publicShowColumns,
         })
         .from(v)
         .innerJoin(shows, eq(shows.id, v.showId))
