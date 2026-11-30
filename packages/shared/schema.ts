@@ -8,8 +8,6 @@ import {
   boolean,
   jsonb,
 } from "drizzle-orm/pg-core"
-import { createInsertSchema } from "drizzle-zod"
-import { z } from "zod"
 
 export * from "./episode-utils"
 export * from "./episode-progress"
@@ -147,41 +145,16 @@ export const userShowsWithNextAir = pgView("user_shows_with_next_air", {
   nextEpisodeNumber: integer("next_episode_number"),
 }).existing()
 
-// Zod schemas for validation
-export const insertUserSchema = createInsertSchema(users).omit({
-  id: true,
-  createdAt: true,
-})
-export const insertShowSchema = createInsertSchema(shows).omit({
-  lastUpdated: true,
-})
-export const insertUserShowSchema = createInsertSchema(userShows).omit({
-  id: true,
-  addedAt: true,
-  updatedAt: true,
-})
-export const insertEpisodeSchema = createInsertSchema(episodes).omit({
-  id: true,
-})
-export const insertWatchProgressSchema = createInsertSchema(watchProgress).omit(
-  { id: true, watchedAt: true }
-)
-
 // TypeScript types
 export type User = typeof users.$inferSelect
-export type InsertUser = z.infer<typeof insertUserSchema>
 
 export type Show = typeof shows.$inferSelect
-export type InsertShow = z.infer<typeof insertShowSchema>
 
 export type UserShow = typeof userShows.$inferSelect
-export type InsertUserShow = z.infer<typeof insertUserShowSchema>
 
 export type Episode = typeof episodes.$inferSelect
-export type InsertEpisode = z.infer<typeof insertEpisodeSchema>
 
 export type WatchProgress = typeof watchProgress.$inferSelect
-export type InsertWatchProgress = z.infer<typeof insertWatchProgressSchema>
 
 export type DeviceToken = typeof deviceTokens.$inferSelect
 

@@ -7,8 +7,6 @@
     "./status": "./status.ts"
   },
   "peerDependencies": {
-    "drizzle-orm": "*",
-    "drizzle-zod": "*",
-    "zod": "*"
+    "drizzle-orm": "*"
   }
 }
