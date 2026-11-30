@@ -20,7 +20,11 @@ export function hasUnwatchedEpisodesBefore(
 ): boolean {
   if (!seasons) return false
   for (const season of seasons) {
-    if (season.season_number > targetSeason) break
+    // `continue`, not `break`: a break would end the scan at the first season
+    // above the target, which is only safe if seasons arrive ascending. The
+    // API happens to return them that way, but the signature does not say so
+    // and buildEpisodesToMark does not assume it.
+    if (season.season_number > targetSeason) continue
     if (season.episodes) {
       for (const episode of season.episodes) {
         if (!isEpisodeAired(episode.air_date)) continue
