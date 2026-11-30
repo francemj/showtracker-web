@@ -141,7 +141,7 @@ export default function ShowDetail() {
       showId,
       initialStatus,
     }: {
-      showId: number
+      showId: string
       initialStatus?: string
     }) => {
       return apiRequest("POST", "/api/user/shows", { showId, initialStatus })

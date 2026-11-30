@@ -26,9 +26,16 @@ export const users = pgTable("users", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 })
 
-// TV Shows table - from TMDB
+// The id is ours. The metadata provider's id for the same show is data, held
+// in provider/providerId, so changing providers re-points those two columns
+// rather than every key that references a show.
 export const shows = pgTable("shows", {
-  id: integer("id").primaryKey(), // TMDB ID
+  id: text("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()::text`),
+  provider: text("provider").notNull(),
+  providerId: integer("provider_id").notNull(),
+  imdbId: text("imdb_id"),
   name: text("name").notNull(),
   overview: text("overview"),
   posterPath: text("poster_path"),
@@ -39,7 +46,7 @@ export const shows = pgTable("shows", {
   numberOfEpisodes: integer("number_of_episodes"),
   status: text("status"),
   genres: text("genres").array(),
-  tmdbData: jsonb("tmdb_data"), // Store full TMDB response
+  providerData: jsonb("provider_data"),
   lastUpdated: timestamp("last_updated").defaultNow().notNull(),
 })
 
@@ -70,7 +77,7 @@ export const userShows = pgTable("user_shows", {
   userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
-  showId: integer("show_id")
+  showId: text("show_id")
     .notNull()
     .references(() => shows.id, { onDelete: "cascade" }),
   status: text("status").notNull(), // "want_to_watch", "watching", "caught_up", "completed", "stopped"
@@ -85,7 +92,7 @@ export const episodes = pgTable("episodes", {
   id: text("id")
     .primaryKey()
     .default(sql`gen_random_uuid()::text`),
-  showId: integer("show_id")
+  showId: text("show_id")
     .notNull()
     .references(() => shows.id, { onDelete: "cascade" }),
   seasonNumber: integer("season_number").notNull(),
@@ -105,7 +112,7 @@ export const watchProgress = pgTable("watch_progress", {
   userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
-  showId: integer("show_id")
+  showId: text("show_id")
     .notNull()
     .references(() => shows.id, { onDelete: "cascade" }),
   seasonNumber: integer("season_number").notNull(),
@@ -139,7 +146,7 @@ export const deviceTokens = pgTable("device_tokens", {
 export const userShowsWithLastWatch = pgView("user_shows_with_last_watch", {
   id: text("id"),
   userId: text("user_id"),
-  showId: integer("show_id"),
+  showId: text("show_id"),
   status: text("status"),
   rating: integer("rating"),
   notes: text("notes"),
@@ -151,7 +158,7 @@ export const userShowsWithLastWatch = pgView("user_shows_with_last_watch", {
 export const userShowsWithNextAir = pgView("user_shows_with_next_air", {
   id: text("id"),
   userId: text("user_id"),
-  showId: integer("show_id"),
+  showId: text("show_id"),
   status: text("status"),
   rating: integer("rating"),
   notes: text("notes"),
@@ -227,7 +234,7 @@ export type ShowWithProgress = PublicShow & {
 }
 
 export type TMDBShow = {
-  id: number
+  id: string
   name: string
   overview: string
   poster_path: string | null

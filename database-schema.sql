@@ -91,9 +91,14 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
 
 CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_user_id ON password_reset_tokens(user_id);
 
--- TV Shows table
+-- TV shows. The id is ours; the metadata provider's id for the same show is
+-- data, held in provider/provider_id, so changing providers re-points those
+-- two columns rather than every key that references a show.
 CREATE TABLE IF NOT EXISTS shows (
-  id INTEGER PRIMARY KEY,
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  provider TEXT NOT NULL,
+  provider_id INTEGER NOT NULL,
+  imdb_id TEXT,
   name TEXT NOT NULL,
   overview TEXT,
   poster_path TEXT,
@@ -104,15 +109,16 @@ CREATE TABLE IF NOT EXISTS shows (
   number_of_episodes INTEGER,
   status TEXT,
   genres TEXT[],
-  tmdb_data JSONB,
-  last_updated TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
+  provider_data JSONB,
+  last_updated TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
+  UNIQUE(provider, provider_id)
 );
 
 -- User's show collection
 CREATE TABLE IF NOT EXISTS user_shows (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  show_id INTEGER NOT NULL REFERENCES shows(id) ON DELETE CASCADE,
+  show_id TEXT NOT NULL REFERENCES shows(id) ON DELETE CASCADE,
   status TEXT NOT NULL CHECK (status IN ('want_to_watch', 'watching', 'completed', 'caught_up', 'stopped')),
   rating INTEGER CHECK (rating >= 1 AND rating <= 10),
   notes TEXT,
@@ -124,7 +130,7 @@ CREATE TABLE IF NOT EXISTS user_shows (
 -- Episode information
 CREATE TABLE IF NOT EXISTS episodes (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
-  show_id INTEGER NOT NULL REFERENCES shows(id) ON DELETE CASCADE,
+  show_id TEXT NOT NULL REFERENCES shows(id) ON DELETE CASCADE,
   season_number INTEGER NOT NULL,
   episode_number INTEGER NOT NULL,
   name TEXT,
@@ -139,7 +145,7 @@ CREATE TABLE IF NOT EXISTS episodes (
 CREATE TABLE IF NOT EXISTS watch_progress (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  show_id INTEGER NOT NULL REFERENCES shows(id) ON DELETE CASCADE,
+  show_id TEXT NOT NULL REFERENCES shows(id) ON DELETE CASCADE,
   season_number INTEGER NOT NULL,
   episode_number INTEGER NOT NULL,
   watched BOOLEAN DEFAULT FALSE NOT NULL,
@@ -164,31 +170,6 @@ CREATE TABLE IF NOT EXISTS device_tokens (
 );
 
 CREATE INDEX IF NOT EXISTS idx_device_tokens_user_id ON device_tokens(user_id);
-
--- Counts a user's watched episodes that have aired, restricted to a set of shows.
--- Does the watch_progress/episodes join and count in the DB so results aren't
--- subject to PostgREST's default row cap on the underlying tables.
-CREATE OR REPLACE FUNCTION count_aired_watched_episodes(
-  p_user_id TEXT,
-  p_show_ids INTEGER[],
-  p_now TEXT
-)
-RETURNS INTEGER
-LANGUAGE sql
-STABLE
-AS $$
-  SELECT COUNT(*)::INTEGER
-  FROM watch_progress wp
-  JOIN episodes e
-    ON e.show_id = wp.show_id
-   AND e.season_number = wp.season_number
-   AND e.episode_number = wp.episode_number
-  WHERE wp.user_id = p_user_id
-    AND wp.watched = true
-    AND wp.show_id = ANY(p_show_ids)
-    AND e.air_date IS NOT NULL
-    AND e.air_date <= p_now
-$$;
 
 -- Sort-support views for the library list.
 --
@@ -229,7 +210,8 @@ CREATE OR REPLACE VIEW user_shows_with_next_air AS
 
 -- Dropped 2026-08-22: seasons and import_history both held zero rows and were
 -- never read or written by any code path. The /api/shows/:id/seasons endpoint
--- reads shows.number_of_seasons and falls back to TMDB or the episodes cache.
+-- reads shows.number_of_seasons and falls back to the provider or the episodes
+-- cache.
 -- On an existing database:
 --
 --   DROP TABLE IF EXISTS seasons, import_history;

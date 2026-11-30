@@ -59,7 +59,7 @@ export default function Search() {
       showId,
       initialStatus,
     }: {
-      showId: number
+      showId: string
       initialStatus?: string
     }) => {
       return apiRequest("POST", "/api/user/shows", { showId, initialStatus })
@@ -90,7 +90,7 @@ export default function Search() {
   // Resume asks the server to recompute where the show belongs; the client
   // never names a status because every status but "stopped" is inferred.
   const resumeShowMutation = useMutation({
-    mutationFn: async (showId: number) =>
+    mutationFn: async (showId: string) =>
       apiRequest("POST", `/api/user/shows/${showId}/resume`),
     onSuccess: async (res) => {
       const { status } = (await res.json()) as { status: StatusKey }
@@ -113,11 +113,11 @@ export default function Search() {
         variant: "destructive",
       }),
   })
-  const resumeShow = (showId: number) => resumeShowMutation.mutate(showId)
+  const resumeShow = (showId: string) => resumeShowMutation.mutate(showId)
 
-  const findUserShow = (showId: number): UserShow | undefined =>
+  const findUserShow = (showId: string): UserShow | undefined =>
     userShows?.find((us) => us.showId === showId)
-  const handleAddShow = (showId: number, initialStatus?: string) =>
+  const handleAddShow = (showId: string, initialStatus?: string) =>
     addShowMutation.mutate({ showId, initialStatus })
 
   return (

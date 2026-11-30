@@ -85,6 +85,25 @@ describe("tmdbProvider.getShow", () => {
     )
   })
 
+  it("asks for IMDb ids in the same request, and maps them", async () => {
+    respondWith({ ...payload, external_ids: { imdb_id: "tt0944947" } })
+    const show = await tmdbProvider.getShow(1399)
+
+    const calls = (globalThis.fetch as unknown as ReturnType<typeof mock.fn>)
+      .mock.calls
+    const tmdbUrl = calls
+      .map((call) => String(call.arguments[0]))
+      .find((url) => url.startsWith("https://api.themoviedb.org/"))
+    assert.match(tmdbUrl!, /\/tv\/1399\?append_to_response=external_ids&/)
+    assert.equal(show.imdbId, "tt0944947")
+  })
+
+  it("treats TMDB's empty-string IMDb id as no id", async () => {
+    respondWith({ ...payload, external_ids: { imdb_id: "" } })
+    const show = await tmdbProvider.getShow(1399)
+    assert.equal(show.imdbId, null)
+  })
+
   it("converts vote_average to a string, because the column is text", async () => {
     respondWith(payload)
     const show = await tmdbProvider.getShow(1399)

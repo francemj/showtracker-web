@@ -11,9 +11,9 @@ import type { ProviderSeason, ProviderShow } from "./types"
  * feeds them, not what they emit.
  */
 
-export function toSearchPayload(show: ProviderShow): TMDBShow {
+export function toSearchPayload(show: ProviderShow, id: string): TMDBShow {
   return {
-    id: show.providerId,
+    id,
     name: show.name,
     overview: show.overview ?? "",
     poster_path: show.posterPath,
@@ -29,7 +29,7 @@ export function toSearchPayload(show: ProviderShow): TMDBShow {
 }
 
 export function toSeasonPayload(
-  showId: number,
+  showId: string,
   season: ProviderSeason
 ): TMDBSeason {
   return {

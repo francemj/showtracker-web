@@ -26,8 +26,13 @@ export interface ProviderSeason {
 }
 
 export interface ProviderShow {
-  /** The provider's own identifier. Not necessarily our primary key. */
+  /** The provider's own identifier. Never our key; stored as data. */
   providerId: number
+  /**
+   * The one identifier every provider shares, and so the join key for moving
+   * shows between them. Search results don't carry it, so it can be null.
+   */
+  imdbId: string | null
   name: string
   overview: string | null
   /**

@@ -29,7 +29,7 @@ const TTL_SECONDS = {
 // Cached values are normalized, not raw upstream payloads, so the keyspace is
 // versioned. Bumping this abandons entries written under an older shape rather
 // than deserializing them into the wrong thing; they expire on their own TTL.
-const CACHE_VERSION = "v2"
+const CACHE_VERSION = "v3"
 const key = (...parts: (string | number)[]) =>
   ["tmdb", CACHE_VERSION, ...parts].join(":")
 
@@ -46,6 +46,7 @@ interface TmdbShowPayload {
   number_of_episodes?: number | null
   status?: string | null
   genres?: { id: number; name: string }[]
+  external_ids?: { imdb_id?: string | null }
 }
 
 interface TmdbEpisodePayload {
@@ -126,6 +127,8 @@ function toShow(payload: TmdbShowPayload): ProviderShow {
     numberOfEpisodes: payload.number_of_episodes ?? null,
     status: payload.status ?? null,
     genres: payload.genres?.map((genre) => genre.name) ?? [],
+    // TMDB returns an empty string as often as null for "no IMDb id".
+    imdbId: payload.external_ids?.imdb_id || null,
     raw: payload,
   }
 }
@@ -192,7 +195,13 @@ export const tmdbProvider: MetadataProvider = {
     return cached<ProviderShow>(
       key("show", providerId),
       TTL_SECONDS.details,
-      async () => toShow(await get<TmdbShowPayload>(`/tv/${providerId}`)),
+      async () =>
+        toShow(
+          await get<TmdbShowPayload>(
+            // Details omit IMDb ids unless asked; this asks in the same request.
+            `/tv/${providerId}?append_to_response=external_ids`
+          )
+        ),
       options
     )
   },

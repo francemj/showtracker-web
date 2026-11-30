@@ -12,9 +12,9 @@ import { cn } from "@/lib/utils"
 import { UserShow } from "@shared/schema"
 
 export interface AddToCollectionButtonProps {
-  showId: number
+  showId: string
   status: string | undefined | null
-  onAdd: (showId: number, initialStatus?: string) => void
+  onAdd: (showId: string, initialStatus?: string) => void
   onMarkAll?: () => void
   isPending: boolean
   userShow: UserShow | undefined

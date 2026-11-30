@@ -53,7 +53,7 @@ function SearchResultRow({
 }: {
   show: TMDBShow
   userShow: UserShow | undefined
-  onAdd: (showId: number, status?: string) => void
+  onAdd: (showId: string, status?: string) => void
   isPending: boolean
 }) {
   const t = useAppTheme()
@@ -249,7 +249,7 @@ export default function SearchScreen() {
       showId,
       status,
     }: {
-      showId: number
+      showId: string
       status?: string
     }) => {
       await apiRequest("POST", "/api/user/shows", {
@@ -263,7 +263,7 @@ export default function SearchScreen() {
     },
   })
 
-  const findUserShow = (showId: number) =>
+  const findUserShow = (showId: string) =>
     userShows?.find((us) => us.showId === showId)
 
   return (

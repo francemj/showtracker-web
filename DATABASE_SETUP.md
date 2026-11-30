@@ -26,8 +26,7 @@ does not authenticate the server.
 ## Applying the schema
 
 [`database-schema.sql`](./database-schema.sql) is the source of truth. It
-creates the tables, indexes, the two sort-support views and the
-`count_aired_watched_episodes` function.
+creates the tables, indexes and the two sort-support views.
 
 ```bash
 psql "$DATABASE_URL_DIRECT" -f database-schema.sql
@@ -38,6 +37,15 @@ through PgBouncer.
 
 ## Schema notes
 
+- **Show ids are ours.** `shows.id` is a UUID we issue, and everything that
+  references a show keys on it. The metadata provider's id for the same show is
+  data in `provider`/`provider_id`, so a change of provider re-points those two
+  columns rather than every key. Search results are recorded as rows when they
+  are returned, which is what lets the API use only our ids; the code that
+  translates between the two lives in
+  [`server/lib/catalog.ts`](./server/lib/catalog.ts). A database from before
+  this change is converted by
+  [`migrations/show-surrogate-keys`](./migrations/show-surrogate-keys).
 - **Authentication now lives in this database.** `user_credentials`,
   `sessions`, `webauthn_credentials`, `webauthn_challenges` and
   `password_reset_tokens` hold everything auth writes; their Drizzle
@@ -48,8 +56,9 @@ through PgBouncer.
   old hosted project until they were recovered from the catalog during the
   migration; they are now in `database-schema.sql` and declared in
   [`packages/shared/schema.ts`](./packages/shared/schema.ts) with `.existing()`.
-- **`count_aired_watched_episodes`** is retained by the schema file but no
-  longer called. It existed to work around PostgREST's default row cap, which
-  does not apply to direct SQL; `/api/stats` now does the join itself.
+- **`count_aired_watched_episodes`** was dropped with the move to our own show
+  ids. It existed to work around PostgREST's default row cap, which does not
+  apply to direct SQL, and had no caller since `/api/stats` began doing the join
+  itself.
 - **`seasons` and `import_history`** were dropped. Both held zero rows and were
   never read or written by any code path.
