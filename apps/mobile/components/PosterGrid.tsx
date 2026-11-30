@@ -12,6 +12,7 @@ import {
 import { useRouter } from "expo-router"
 import { useBottomTabBarHeight } from "expo-router/js-tabs"
 import type { ShowWithProgress } from "@showtracker/shared"
+import { imageUrl } from "@showtracker/shared"
 import {
   useAppTheme,
   StatusKey,
@@ -23,8 +24,6 @@ import {
   MONO_500,
 } from "../lib/theme"
 import { useGridMetrics } from "../lib/layout"
-
-const TMDB_W342 = "https://image.tmdb.org/t/p/w342"
 
 type Props = {
   shows: ShowWithProgress[] | undefined
@@ -273,9 +272,7 @@ export function PosterGrid({
         ) : undefined
       }
       renderItem={({ item: show }) => {
-        const posterUri = show.posterPath
-          ? `${TMDB_W342}${show.posterPath}`
-          : null
+        const posterUri = imageUrl(show.posterPath, "w342")
         const isCaughtUp = status === "caught_up"
         const progress =
           show.watchedEpisodes != null &&

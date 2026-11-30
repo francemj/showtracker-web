@@ -20,6 +20,7 @@ import type {
   TMDBSeason,
   EpisodeProgress,
 } from "@showtracker/shared"
+import { imageUrl } from "@showtracker/shared"
 import {
   isEpisodeAired,
   formatAirDate,
@@ -45,7 +46,6 @@ import {
   invalidateStatusRelatedQueries,
 } from "../../lib/statusValidation"
 
-const TMDB_W780 = "https://image.tmdb.org/t/p/w780"
 const BACKDROP_HEIGHT = 460
 const SHOW_DETAIL_VALIDATE_STATUS_THROTTLE_MS = 10 * 60 * 1000
 
@@ -390,11 +390,8 @@ export default function ShowDetailScreen() {
     )
   }
 
-  const backdropUri = show.backdropPath
-    ? `${TMDB_W780}${show.backdropPath}`
-    : show.posterPath
-      ? `${TMDB_W780}${show.posterPath}`
-      : null
+  const backdropUri =
+    imageUrl(show.backdropPath, "w780") ?? imageUrl(show.posterPath, "w780")
 
   const isInCollection = !!show.userShow
   const currentStatus = show.userShow?.status as StatusKey | undefined

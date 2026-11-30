@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { ShowWithProgress } from "@shared/schema"
+import { imageUrl } from "@shared/images"
 import { ShowGrid } from "@/components/show-grid"
 import { Skeleton } from "@/components/ui/skeleton"
 import { statusPalette, STATUS_LABEL, type StatusKey } from "@/lib/status"
@@ -91,9 +92,8 @@ function ShowListView({
   return (
     <div className="flex flex-col divide-y divide-border">
       {shows.map((show) => {
-        const posterUrl = show.posterPath
-          ? `https://image.tmdb.org/t/p/w185${show.posterPath}`
-          : "/placeholder-poster.svg"
+        const posterUrl =
+          imageUrl(show.posterPath, "w185") ?? "/placeholder-poster.svg"
         const year = show.firstAirDate
           ? new Date(show.firstAirDate).getFullYear()
           : null

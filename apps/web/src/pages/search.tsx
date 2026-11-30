@@ -6,6 +6,7 @@ import { statusPalette, STATUS_LABEL, type StatusKey } from "@/lib/status"
 import { useTheme } from "@/components/theme-provider"
 import { Search as SearchIcon, Check, Star } from "lucide-react"
 import { UserShow, SearchResponse } from "@shared/schema"
+import { imageUrl } from "@shared/images"
 import { useToast } from "@/hooks/use-toast"
 import { queryClient, apiRequest } from "@/lib/queryClient"
 import { useDebounce } from "@showtracker/api-client"
@@ -173,9 +174,8 @@ export default function Search() {
       {!isLoading && searchResults.length > 0 && (
         <div className="max-w-[920px]">
           {searchResults.map((show) => {
-            const posterUrl = show.poster_path
-              ? `https://image.tmdb.org/t/p/w300${show.poster_path}`
-              : "/placeholder-poster.svg"
+            const posterUrl =
+              imageUrl(show.poster_path, "w300") ?? "/placeholder-poster.svg"
             const year = show.first_air_date
               ? new Date(show.first_air_date).getFullYear()
               : null

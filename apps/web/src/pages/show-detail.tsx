@@ -30,6 +30,7 @@ import {
   buildEpisodesToUnmark,
   findLastAiredEpisode,
 } from "@shared/schema"
+import { imageUrl } from "@shared/images"
 import { queryClient, apiRequest } from "@/lib/queryClient"
 import { useToast } from "@/hooks/use-toast"
 import { invalidateStatusRelatedQueries } from "@/components/status-validation-trigger"
@@ -450,11 +451,8 @@ export default function ShowDetail() {
     )
   }
 
-  const backdropUrl = show.backdropPath
-    ? `https://image.tmdb.org/t/p/w1280${show.backdropPath}`
-    : show.posterPath
-      ? `https://image.tmdb.org/t/p/w500${show.posterPath}`
-      : null
+  const backdropUrl =
+    imageUrl(show.backdropPath, "w1280") ?? imageUrl(show.posterPath, "w500")
 
   const userStatus = show.userShow?.status as StatusKey | undefined
   const sp = userStatus
