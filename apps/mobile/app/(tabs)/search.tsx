@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Image,
   TextInput,
+  type TextInputInstance,
   TouchableOpacity,
   ActivityIndicator as RNActivityIndicator,
 } from "react-native"
@@ -209,7 +210,7 @@ export default function SearchScreen() {
   const qc = useQueryClient()
   const insets = useSafeAreaInsets()
   const tabBarHeight = useBottomTabBarHeight()
-  const inputRef = useRef<TextInput>(null)
+  const inputRef = useRef<TextInputInstance>(null)
   const navigation = useNavigation()
 
   useEffect(() => {
@@ -358,7 +359,7 @@ export default function SearchScreen() {
         ListFooterComponent={
           isFetchingNextPage ? (
             <ActivityIndicator style={styles.loadingMore} />
-          ) : null
+          ) : undefined
         }
       />
     </View>

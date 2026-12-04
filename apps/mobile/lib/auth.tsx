@@ -71,6 +71,27 @@ async function request<T>(
 
 type SessionResponse = { user: AuthUser; token?: string }
 
+// react-native-passkey rejects with plain `{ error, message }` objects rather
+// than Errors, so callers checking `instanceof Error` saw nothing: every
+// failure, cancellations included, collapsed into one generic message. Native
+// messages for a cancel are platform text that never says "cancel", so the
+// code is what decides it.
+async function runPasskey<T>(ceremony: () => Promise<T>): Promise<T> {
+  try {
+    return await ceremony()
+  } catch (e) {
+    if (e instanceof Error) throw e
+    const { error, message } = (e ?? {}) as { error?: string; message?: string }
+    if (error === "UserCancelled") throw new Error("UserCancelled")
+    if (error === "NoCredentials") {
+      throw new Error(
+        "There's no Showtracker passkey on this device. Sign in with your password, then add one from your profile."
+      )
+    }
+    throw new Error(message || "That passkey didn't work.")
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -121,7 +142,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refreshUser])
 
   const signIn = async (email: string, password: string) => {
-    acceptSession(
+    await acceptSession(
       await request<SessionResponse>("/api/auth/login", {
         body: { email, password },
       })
@@ -129,7 +150,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   const signUp = async (email: string, password: string, name?: string) => {
-    acceptSession(
+    await acceptSession(
       await request<SessionResponse>("/api/auth/register", {
         body: { email, password, ...(name ? { name } : {}) },
       })
@@ -142,9 +163,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       options: Parameters<typeof Passkey.get>[0]
     }>("/api/auth/passkey/login/options")
 
-    const response = await Passkey.get(options)
+    const response = await runPasskey(() => Passkey.get(options))
 
-    acceptSession(
+    await acceptSession(
       await request<SessionResponse>("/api/auth/passkey/login/verify", {
         body: { challengeId, response },
       })
@@ -158,7 +179,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       options: Parameters<typeof Passkey.create>[0]
     }>("/api/auth/passkey/register/options", { token })
 
-    const response = await Passkey.create(options)
+    const response = await runPasskey(() => Passkey.create(options))
 
     await request("/api/auth/passkey/register/verify", {
       body: { challengeId, response, name: "This device" },

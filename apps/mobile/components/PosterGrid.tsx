@@ -270,7 +270,7 @@ export function PosterGrid({
       ListFooterComponent={
         isFetchingNextPage ? (
           <ActivityIndicator style={styles.footerLoader} color={t.fgMuted} />
-        ) : null
+        ) : undefined
       }
       renderItem={({ item: show }) => {
         const posterUri = show.posterPath
