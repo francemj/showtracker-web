@@ -6,6 +6,14 @@ import { useAuth } from "../../lib/auth"
 import { syncPushRegistration } from "../../lib/notifications"
 import { COLORS, SANS_600 } from "../../lib/theme"
 
+// The tab bar types its tint as ColorValue, which admits numbers and null, but
+// it only ever passes back the theme strings set in screenOptions below.
+function tabIcon(name: React.ComponentProps<typeof Ionicons>["name"]) {
+  return function TabIcon({ color, size }: { color: unknown; size: number }) {
+    return <Ionicons name={name} size={size} color={color as string} />
+  }
+}
+
 export default function TabLayout() {
   const { user } = useAuth()
   const scheme = useColorScheme()
@@ -46,18 +54,14 @@ export default function TabLayout() {
         name="index"
         options={{
           tabBarLabel: "Home",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home-outline" size={size} color={color} />
-          ),
+          tabBarIcon: tabIcon("home-outline"),
         }}
       />
       <Tabs.Screen
         name="search"
         options={{
           tabBarLabel: "Search",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="search-outline" size={size} color={color} />
-          ),
+          tabBarIcon: tabIcon("search-outline"),
         }}
       />
       <Tabs.Screen
@@ -65,9 +69,7 @@ export default function TabLayout() {
         options={{
           tabBarLabel: "Library",
           href: "/library",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="bookmark-outline" size={size} color={color} />
-          ),
+          tabBarIcon: tabIcon("bookmark-outline"),
         }}
       />
     </Tabs>
