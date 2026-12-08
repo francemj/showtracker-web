@@ -15,15 +15,6 @@ import {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
-/**
- * Numeric show ids are TMDB's, from before show ids were ours. Builds from
- * before then still send them, and so do cached responses on newer ones.
- * Delete this and the branch of resolveShowId that uses it once no installed
- * build predates the change, and in any case before switching providers,
- * after which these numbers name nothing.
- */
-const LEGACY_PROVIDER = "tmdb"
-
 function columnsFrom(show: ProviderShow) {
   return {
     name: show.name,
@@ -88,38 +79,13 @@ export async function recordShows(
  * such show.
  */
 export async function resolveShowId(raw: unknown): Promise<string | null> {
-  if (typeof raw === "string" && UUID.test(raw)) {
-    const [row] = await db
-      .select({ id: shows.id })
-      .from(shows)
-      .where(eq(shows.id, raw))
-      .limit(1)
-    return row?.id ?? null
-  }
-
-  const legacyId =
-    typeof raw === "number"
-      ? raw
-      : typeof raw === "string" && /^\d+$/.test(raw)
-        ? Number(raw)
-        : NaN
-  if (!Number.isSafeInteger(legacyId) || legacyId <= 0) return null
-  if (provider.name !== LEGACY_PROVIDER) return null
-
+  if (typeof raw !== "string" || !UUID.test(raw)) return null
   const [row] = await db
     .select({ id: shows.id })
     .from(shows)
-    .where(
-      and(eq(shows.provider, LEGACY_PROVIDER), eq(shows.providerId, legacyId))
-    )
+    .where(eq(shows.id, raw))
     .limit(1)
-  if (row) return row.id
-
-  // A legacy id can name a show no one has stored: one an old client saw in
-  // search results back when those were not recorded.
-  const found = await provider.getShow(legacyId).catch(() => null)
-  if (!found) return null
-  return (await recordShows([found])).get(found.providerId) ?? null
+  return row?.id ?? null
 }
 
 /**
