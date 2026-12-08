@@ -158,23 +158,21 @@ describe("resolveShowId", () => {
     }
   })
 
-  it("maps a legacy numeric id, as number or string, to our id", async () => {
-    const id = (await record(searchResult(base + 5, "E"))).get(base + 5)!
-    assert.equal(await catalog.resolveShowId(base + 5), id)
-    assert.equal(await catalog.resolveShowId(String(base + 5)), id)
-  })
-
-  it("records a show an old client knows by legacy id but we never stored", async () => {
+  it("does not treat the provider's id as a show id", async () => {
+    // A show's provider id is data, never an address: even one we have
+    // stored resolves to nothing, and nothing is fetched to find out.
+    await record(searchResult(base + 5, "E"))
     tmdb[`/tv/${base + 6}`] = { id: base + 6, name: "F", status: "Ended" }
 
-    const id = await catalog.resolveShowId(base + 6)
-    assert.ok(id)
-    created.push(id)
-    assert.equal((await row(id)).name, "F")
-  })
-
-  it("returns null for a legacy id the provider doesn't know either", async () => {
-    assert.equal(await catalog.resolveShowId(base + 7), null)
+    for (const raw of [
+      base + 5,
+      String(base + 5),
+      base + 6,
+      String(base + 6),
+    ]) {
+      assert.equal(await catalog.resolveShowId(raw), null, String(raw))
+    }
+    assert.equal(tmdbUrls.length, 0)
   })
 })
 
