@@ -1,5 +1,4 @@
 import express, { type Request, Response, NextFunction } from "express"
-import fileUpload from "express-fileupload"
 import cors from "cors"
 import "../server/env-config"
 import { APP_URL } from "../server/lib/app-url"
@@ -59,51 +58,42 @@ app.use(
 )
 app.use(express.urlencoded({ extended: false }))
 
-// File upload middleware
-app.use(
-  fileUpload({
-    limits: { fileSize: 50 * 1024 * 1024 }, // 50MB max
-  })
-)
-
-// Request logging middleware
+// Request logging. Deliberately logs no response body: these lines go to the
+// hosting provider's log drain, and the bodies are user library data -- and
+// now session and passkey responses too.
 app.use((req, res, next) => {
   const start = Date.now()
   const path = req.path
-  let capturedJsonResponse: Record<string, any> | undefined = undefined
-
-  const originalResJson = res.json
-  res.json = function (bodyJson, ...args) {
-    capturedJsonResponse = bodyJson
-    return originalResJson.apply(res, [bodyJson, ...args])
-  }
 
   res.on("finish", () => {
+    if (!path.startsWith("/api")) return
     const duration = Date.now() - start
-    if (path.startsWith("/api")) {
-      let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`
-      if (capturedJsonResponse) {
-        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`
-      }
-
-      if (logLine.length > 80) {
-        logLine = logLine.slice(0, 79) + "…"
-      }
-
-      log(logLine)
-    }
+    log(`${req.method} ${path} ${res.statusCode} in ${duration}ms`)
   })
 
   next()
 })
 
-// Error handler
-app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+// Error handler. Must be registered *after* the routes: Express matches
+// middleware in registration order, so a handler installed before
+// registerRoutes() never sees an error thrown by a route.
+function errorHandler(
+  err: any,
+  _req: Request,
+  res: Response,
+  _next: NextFunction
+) {
   const status = err.status || err.statusCode || 500
-  const message = err.message || "Internal Server Error"
 
-  res.status(status).json({ message })
-})
+  // A 4xx message is written for the caller; a 5xx message is internal detail
+  // (an upstream provider's response body, say), so it is logged instead.
+  if (status >= 500) {
+    console.error("Unhandled error:", err)
+    return res.status(status).json({ message: "Internal Server Error" })
+  }
+
+  res.status(status).json({ message: err.message || "Request failed" })
+}
 
 // Vercel serverless: init state and handler (export must be top-level)
 let appInitialized = false
@@ -114,6 +104,7 @@ async function initializeApp() {
   if (initPromise) return initPromise
   initPromise = (async () => {
     await registerRoutes(app)
+    app.use(errorHandler)
     appInitialized = true
   })()
   return initPromise
@@ -144,6 +135,9 @@ if (!isVercel) {
     } else {
       serveStatic(app)
     }
+
+    // Last, so it also catches errors from the Vite/static catch-all.
+    app.use(errorHandler)
 
     const port = parseInt(process.env.PORT || "3000", 10)
     server.listen(

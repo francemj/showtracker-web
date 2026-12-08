@@ -17,9 +17,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage"
 import { apiRequest } from "@showtracker/api-client"
 import type {
   ShowWithProgress,
-  TMDBSeason,
+  ShowSeason,
   EpisodeProgress,
 } from "@showtracker/shared"
+import { imageUrl } from "@showtracker/shared"
 import {
   isEpisodeAired,
   formatAirDate,
@@ -45,7 +46,6 @@ import {
   invalidateStatusRelatedQueries,
 } from "../../lib/statusValidation"
 
-const TMDB_W780 = "https://image.tmdb.org/t/p/w780"
 const BACKDROP_HEIGHT = 460
 const SHOW_DETAIL_VALIDATE_STATUS_THROTTLE_MS = 10 * 60 * 1000
 
@@ -117,7 +117,7 @@ export default function ShowDetailScreen() {
     enabled: !!id,
   })
 
-  const { data: seasons } = useQuery<TMDBSeason[]>({
+  const { data: seasons } = useQuery<ShowSeason[]>({
     queryKey: ["/api/shows", id, "seasons"],
     enabled: !!id,
   })
@@ -144,9 +144,7 @@ export default function ShowDetailScreen() {
 
   useEffect(() => {
     if (!id) return
-    const parsedShowId = parseInt(id, 10)
-    if (Number.isNaN(parsedShowId)) return
-    const storageKey = `statusValidationShow:${parsedShowId}`
+    const storageKey = `statusValidationShow:${id}`
 
     let cancelled = false
     ;(async () => {
@@ -159,7 +157,7 @@ export default function ShowDetailScreen() {
         const res = await apiRequest(
           "POST",
           "/api/user/shows/validate-status",
-          { showId: parsedShowId }
+          { showId: id }
         )
         if (cancelled || !res.ok) return
         await AsyncStorage.setItem(storageKey, String(Date.now()))
@@ -308,7 +306,7 @@ export default function ShowDetailScreen() {
   const addShow = useMutation({
     mutationFn: (status: string) =>
       apiRequest("POST", "/api/user/shows", {
-        showId: Number(id),
+        showId: id,
         initialStatus: status,
       }),
     onSuccess: () => {
@@ -390,11 +388,8 @@ export default function ShowDetailScreen() {
     )
   }
 
-  const backdropUri = show.backdropPath
-    ? `${TMDB_W780}${show.backdropPath}`
-    : show.posterPath
-      ? `${TMDB_W780}${show.posterPath}`
-      : null
+  const backdropUri =
+    imageUrl(show.backdropPath, "w780") ?? imageUrl(show.posterPath, "w780")
 
   const isInCollection = !!show.userShow
   const currentStatus = show.userShow?.status as StatusKey | undefined

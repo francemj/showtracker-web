@@ -21,7 +21,7 @@ import { useTheme } from "@/components/theme-provider"
 import { Star, Check, ChevronLeft } from "lucide-react"
 import {
   ShowWithProgress,
-  TMDBSeason,
+  ShowSeason,
   isEpisodeAired,
   formatAirDate,
   isEpisodeWatched as isEpisodeWatchedShared,
@@ -30,6 +30,7 @@ import {
   buildEpisodesToUnmark,
   findLastAiredEpisode,
 } from "@shared/schema"
+import { imageUrl } from "@shared/images"
 import { queryClient, apiRequest } from "@/lib/queryClient"
 import { useToast } from "@/hooks/use-toast"
 import { invalidateStatusRelatedQueries } from "@/components/status-validation-trigger"
@@ -56,18 +57,14 @@ export default function ShowDetail() {
 
   useEffect(() => {
     if (!id || typeof sessionStorage === "undefined") return
-    const parsedShowId = parseInt(id, 10)
-    if (Number.isNaN(parsedShowId)) return
-    const storageKey = `statusValidationShow:${parsedShowId}`
+    const storageKey = `statusValidationShow:${id}`
     const raw = sessionStorage.getItem(storageKey)
     const last = raw ? parseInt(raw, 10) : 0
     if (last && Date.now() - last < SHOW_DETAIL_VALIDATE_STATUS_THROTTLE_MS)
       return
     // Single-show validation completes inline, so refetch on its result
     // rather than guessing when the work might have finished.
-    apiRequest("POST", "/api/user/shows/validate-status", {
-      showId: parsedShowId,
-    })
+    apiRequest("POST", "/api/user/shows/validate-status", { showId: id })
       .then(() => {
         sessionStorage.setItem(storageKey, String(Date.now()))
         invalidateStatusRelatedQueries()
@@ -91,7 +88,7 @@ export default function ShowDetail() {
     if (show?.name) document.title = `${show.name} · Showtracker`
   }, [show?.name])
 
-  const { data: seasons, isLoading: seasonsLoading } = useQuery<TMDBSeason[]>({
+  const { data: seasons, isLoading: seasonsLoading } = useQuery<ShowSeason[]>({
     queryKey: ["/api/shows", id, "seasons"],
     enabled: !!id,
   })
@@ -144,7 +141,7 @@ export default function ShowDetail() {
       showId,
       initialStatus,
     }: {
-      showId: number
+      showId: string
       initialStatus?: string
     }) => {
       return apiRequest("POST", "/api/user/shows", { showId, initialStatus })
@@ -450,11 +447,8 @@ export default function ShowDetail() {
     )
   }
 
-  const backdropUrl = show.backdropPath
-    ? `https://image.tmdb.org/t/p/w1280${show.backdropPath}`
-    : show.posterPath
-      ? `https://image.tmdb.org/t/p/w500${show.posterPath}`
-      : null
+  const backdropUrl =
+    imageUrl(show.backdropPath, "w1280") ?? imageUrl(show.posterPath, "w500")
 
   const userStatus = show.userShow?.status as StatusKey | undefined
   const sp = userStatus

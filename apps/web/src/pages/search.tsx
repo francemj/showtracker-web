@@ -6,6 +6,7 @@ import { statusPalette, STATUS_LABEL, type StatusKey } from "@/lib/status"
 import { useTheme } from "@/components/theme-provider"
 import { Search as SearchIcon, Check, Star } from "lucide-react"
 import { UserShow, SearchResponse } from "@shared/schema"
+import { imageUrl } from "@shared/images"
 import { useToast } from "@/hooks/use-toast"
 import { queryClient, apiRequest } from "@/lib/queryClient"
 import { useDebounce } from "@showtracker/api-client"
@@ -58,7 +59,7 @@ export default function Search() {
       showId,
       initialStatus,
     }: {
-      showId: number
+      showId: string
       initialStatus?: string
     }) => {
       return apiRequest("POST", "/api/user/shows", { showId, initialStatus })
@@ -89,7 +90,7 @@ export default function Search() {
   // Resume asks the server to recompute where the show belongs; the client
   // never names a status because every status but "stopped" is inferred.
   const resumeShowMutation = useMutation({
-    mutationFn: async (showId: number) =>
+    mutationFn: async (showId: string) =>
       apiRequest("POST", `/api/user/shows/${showId}/resume`),
     onSuccess: async (res) => {
       const { status } = (await res.json()) as { status: StatusKey }
@@ -112,11 +113,11 @@ export default function Search() {
         variant: "destructive",
       }),
   })
-  const resumeShow = (showId: number) => resumeShowMutation.mutate(showId)
+  const resumeShow = (showId: string) => resumeShowMutation.mutate(showId)
 
-  const findUserShow = (showId: number): UserShow | undefined =>
+  const findUserShow = (showId: string): UserShow | undefined =>
     userShows?.find((us) => us.showId === showId)
-  const handleAddShow = (showId: number, initialStatus?: string) =>
+  const handleAddShow = (showId: string, initialStatus?: string) =>
     addShowMutation.mutate({ showId, initialStatus })
 
   return (
@@ -173,9 +174,8 @@ export default function Search() {
       {!isLoading && searchResults.length > 0 && (
         <div className="max-w-[920px]">
           {searchResults.map((show) => {
-            const posterUrl = show.poster_path
-              ? `https://image.tmdb.org/t/p/w300${show.poster_path}`
-              : "/placeholder-poster.svg"
+            const posterUrl =
+              imageUrl(show.poster_path, "w300") ?? "/placeholder-poster.svg"
             const year = show.first_air_date
               ? new Date(show.first_air_date).getFullYear()
               : null

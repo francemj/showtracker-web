@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ShowWithProgress, isEpisodeAired } from "@shared/schema"
+import { imageUrl } from "@shared/images"
 import { Link, useLocation } from "wouter"
 import { apiRequest } from "@/lib/queryClient"
 import { statusPalette } from "@/lib/status"
@@ -64,9 +65,8 @@ function PosterRow({
       </div>
       <div className="flex gap-5 overflow-x-auto pb-2 -mx-1 px-1">
         {shows.map((show) => {
-          const posterUrl = show.posterPath
-            ? `https://image.tmdb.org/t/p/w500${show.posterPath}`
-            : "/placeholder-poster.svg"
+          const posterUrl =
+            imageUrl(show.posterPath, "w500") ?? "/placeholder-poster.svg"
           const progress = show.progress || 0
           return (
             <Link
@@ -251,9 +251,7 @@ export default function Dashboard() {
       }),
   })
 
-  const backdropUrl = featured?.backdropPath
-    ? `https://image.tmdb.org/t/p/w1280${featured.backdropPath}`
-    : null
+  const backdropUrl = imageUrl(featured?.backdropPath, "w1280")
 
   return (
     <div>

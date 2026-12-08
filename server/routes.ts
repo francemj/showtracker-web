@@ -18,6 +18,7 @@ import { db } from "./lib/db"
 import {
   deviceTokens,
   episodes,
+  publicShowColumns,
   shows,
   users,
   userShows,
@@ -25,12 +26,16 @@ import {
   userShowsWithNextAir,
   watchProgress,
 } from "../packages/shared/schema"
+import { provider } from "./lib/providers"
 import {
-  searchTVShows,
-  getTVShowDetails,
-  getTVShowSeason,
-  type TmdbFetchOptions,
-} from "./lib/tmdb"
+  metadataFor,
+  recordShows,
+  refreshShow,
+  resolveShowId,
+} from "./lib/catalog"
+import type { ProviderSeason, ProviderShow } from "./lib/providers"
+import { toSearchPayload, toSeasonPayload } from "./lib/providers/wire"
+import type { ShowSeason } from "../packages/shared/schema"
 import {
   APP_URL,
   consumePasswordResetToken,
@@ -181,7 +186,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     skip: (req) => !req.path.startsWith("/api"),
   })
 
-  // Tighter limit on search (TMDB calls are expensive)
+  // Tighter limit on search (provider calls are expensive)
   const searchLimiter = rateLimit({
     windowMs: 60 * 1000,
     max: 30,
@@ -686,8 +691,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
 
         const page = parseInt(req.query.page as string) || 1
-        const result = await searchTVShows(query, page)
-        res.json(result)
+        const result = await provider.searchShows(query, page)
+        const ids = await recordShows(result.results)
+        res.json({
+          results: result.results.map((show) =>
+            toSearchPayload(show, ids.get(show.providerId)!)
+          ),
+          page: result.page,
+          totalPages: result.totalPages,
+          totalResults: result.totalResults,
+        })
       } catch (error) {
         console.error("Search error:", error)
         res.status(500).json({ message: "Failed to search shows" })
@@ -781,7 +794,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   )
 
-  // Validate status for user's shows (refreshes TMDB data, caches episodes, re-runs inference)
+  // Validate status for user's shows (refreshes provider data, caches episodes, re-runs inference)
   app.post(
     "/api/user/shows/validate-status",
     authMiddleware,
@@ -796,13 +809,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid scope" })
       }
 
-      let targetShowId: number | undefined
+      let targetShowId: string | undefined
       if (req.body?.showId !== undefined) {
-        const parsedShowId = Number(req.body.showId)
-        if (!Number.isInteger(parsedShowId) || parsedShowId <= 0) {
-          return res.status(400).json({ message: "Invalid showId" })
+        try {
+          targetShowId = (await resolveShowId(req.body.showId)) ?? undefined
+        } catch (error) {
+          console.error("Resolve show error:", error)
+          return res.status(500).json({ message: "Validation failed" })
         }
-        targetShowId = parsedShowId
+        if (!targetShowId) {
+          return res.status(404).json({ message: "Show not found" })
+        }
       }
 
       const userId = req.userId!
@@ -815,7 +832,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       })
 
       // A single show is cheap enough to finish inline, especially now that
-      // TMDB responses are cached. Answering with the real result lets the
+      // provider responses are cached. Answering with the real result lets the
       // client refetch once, on a fact, instead of guessing with a timer.
       if (targetShowId !== undefined) {
         try {
@@ -851,9 +868,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     authMiddleware,
     async (req: AuthRequest, res: Response) => {
       try {
-        const { showId, initialStatus } = req.body
+        const { initialStatus } = req.body
+        const showId = await resolveShowId(req.body.showId)
+        if (!showId) {
+          return res.status(404).json({ message: "Show not found" })
+        }
 
-        const tmdbShow = await upsertShowFromTmdb(showId)
+        const providerShow = await refreshShow(showId)
 
         // Add to user's collection
         // Default to want_to_watch if no initialStatus provided
@@ -898,14 +919,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ;(async () => {
           try {
             // Fetch and cache all seasons/episodes for this show
-            if (tmdbShow.number_of_seasons) {
+            if (providerShow.numberOfSeasons) {
+              const source = await metadataFor(showId)
               const seasons = await Promise.all(
                 Array.from(
-                  { length: tmdbShow.number_of_seasons },
+                  { length: providerShow.numberOfSeasons },
                   (_, i) => i + 1
-                ).map(async (seasonNum) => {
-                  return await getTVShowSeason(showId, seasonNum)
-                })
+                ).map((seasonNum) => source.getSeason(seasonNum))
               )
 
               await cacheEpisodesInDatabase(showId, seasons)
@@ -940,9 +960,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     authMiddleware,
     async (req: AuthRequest, res: Response) => {
       try {
-        const showId = parseInt(req.params.showId, 10)
-        if (Number.isNaN(showId)) {
-          return res.status(400).json({ message: "Invalid show ID" })
+        const showId = await resolveShowId(req.params.showId)
+        if (!showId) {
+          return res.status(404).json({ message: "Show not found" })
         }
 
         const validStatuses = [
@@ -985,9 +1005,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     authMiddleware,
     async (req: AuthRequest, res: Response) => {
       try {
-        const showId = parseInt(req.params.showId, 10)
-        if (!Number.isInteger(showId) || showId <= 0) {
-          return res.status(400).json({ message: "Invalid show ID" })
+        const showId = await resolveShowId(req.params.showId)
+        if (!showId) {
+          return res.status(404).json({ message: "Show not found" })
         }
 
         const [userShow] = await db
@@ -1025,9 +1045,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     authMiddleware,
     async (req: AuthRequest, res: Response) => {
       try {
-        const showId = parseInt(req.params.showId, 10)
-        if (Number.isNaN(showId)) {
-          return res.status(400).json({ message: "Invalid show ID" })
+        const showId = await resolveShowId(req.params.showId)
+        if (!showId) {
+          return res.status(404).json({ message: "Show not found" })
         }
 
         const [watched] = await db
@@ -1191,51 +1211,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     authMiddleware,
     async (req: AuthRequest, res: Response) => {
       try {
-        const { id } = req.params
-        const showId = parseInt(id, 10)
-        if (!Number.isInteger(showId) || showId <= 0) {
-          return res.status(400).json({ message: "Invalid show ID" })
+        const showId = await resolveShowId(req.params.id)
+        if (!showId) {
+          return res.status(404).json({ message: "Show not found" })
         }
 
-        const [show] = await db
-          .select()
-          .from(shows)
-          .where(eq(shows.id, showId))
-          .limit(1)
+        const selectShow = async () =>
+          (
+            await db
+              .select(publicShowColumns)
+              .from(shows)
+              .where(eq(shows.id, showId))
+              .limit(1)
+          )[0]
 
+        let show = await selectShow()
+        // A show recorded from search results holds only what search returns
+        // until its details are first fetched. Refresh, then read the row back
+        // so the response carries everything rather than just the status.
+        if (show && show.status == null) {
+          await refreshShow(showId)
+          show = await selectShow()
+        }
         if (!show) {
-          const tmdbShow = await getTVShowDetails(showId).catch(() => null)
-          if (!tmdbShow) {
-            return res.status(404).json({ message: "Show not found" })
-          }
-          return res.json({
-            id: tmdbShow.id,
-            name: tmdbShow.name,
-            overview: tmdbShow.overview,
-            posterPath: tmdbShow.poster_path,
-            backdropPath: tmdbShow.backdrop_path,
-            firstAirDate: tmdbShow.first_air_date,
-            voteAverage: tmdbShow.vote_average,
-            numberOfSeasons: tmdbShow.number_of_seasons,
-            numberOfEpisodes: tmdbShow.number_of_episodes,
-            status: tmdbShow.status,
-            genres: tmdbShow.genres?.map((g: any) => g.name),
-            tmdbData: tmdbShow,
-            lastUpdated: null,
-            userShow: null,
-            watchedEpisodes: 0,
-            totalEpisodes: tmdbShow.number_of_episodes ?? 0,
-            progress: 0,
-            nextEpisode: undefined,
-          })
-        }
-
-        if (show.status == null) {
-          // upsertShowFromTmdb both refreshes the row and returns the TMDB
-          // payload, so this is one fetch rather than the two the inline
-          // version did.
-          const tmdbShow = await upsertShowFromTmdb(showId)
-          show.status = tmdbShow.status
+          return res.status(404).json({ message: "Show not found" })
         }
 
         const [userShow] = await db
@@ -1246,7 +1245,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           )
           .limit(1)
 
-        const progress = await calculateShowProgress(req.userId!, parseInt(id))
+        const progress = await calculateShowProgress(req.userId!, showId)
 
         // Drizzle already returns camelCase, so the row goes out as-is
         // rather than being copied field by field.
@@ -1264,24 +1263,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     authMiddleware,
     async (req: AuthRequest, res: Response) => {
       try {
-        const { id } = req.params
-        const parsedId = parseInt(id, 10)
-        if (!Number.isInteger(parsedId) || parsedId <= 0) {
-          return res.status(400).json({ message: "Invalid show ID" })
+        const showId = await resolveShowId(req.params.id)
+        if (!showId) {
+          return res.status(404).json({ message: "Show not found" })
         }
 
         const [show] = await db
           .select({ numberOfSeasons: shows.numberOfSeasons })
           .from(shows)
-          .where(eq(shows.id, parsedId))
+          .where(eq(shows.id, showId))
           .limit(1)
 
         let numberOfSeasons = show?.numberOfSeasons
         if (!numberOfSeasons) {
-          // Show hasn't been cached locally yet (e.g. viewed before being
-          // added to a collection) — fall back to TMDB, same as /api/shows/:id
-          const tmdbShow = await getTVShowDetails(parseInt(id))
-          numberOfSeasons = tmdbShow.number_of_seasons
+          // A show recorded from search results has no season count until
+          // its details are fetched.
+          numberOfSeasons = (await refreshShow(showId)).numberOfSeasons
         }
 
         if (!numberOfSeasons) {
@@ -1296,36 +1293,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // The episodes table already holds everything this endpoint returns,
         // and every write path keeps it current. Serving from it turns one
         // request per season into a single query — for a 38-season show that
-        // is 38 TMDB round trips replaced by one.
-        const cachedSeasons = await readSeasonsFromCache(parsedId, seasonNums)
+        // is 38 provider round trips replaced by one.
+        const cachedSeasons = await readSeasonsFromCache(showId, seasonNums)
         if (cachedSeasons) {
           return res.json(cachedSeasons)
         }
 
+        const source = await metadataFor(showId)
         const seasonResults = await Promise.allSettled(
-          seasonNums.map(async (seasonNum) => {
-            return await getTVShowSeason(parsedId, seasonNum)
-          })
+          seasonNums.map((seasonNum) => source.getSeason(seasonNum))
         )
 
         const seasons = seasonResults
           .filter(
-            (r): r is PromiseFulfilledResult<any> => r.status === "fulfilled"
+            (r): r is PromiseFulfilledResult<ProviderSeason> =>
+              r.status === "fulfilled"
           )
           .map((r) => r.value)
 
         // If everything failed, surface it as an error so the client can react.
         if (seasons.length === 0) {
-          throw new Error("Failed to get seasons from TMDB")
+          throw new Error("Failed to get seasons from the metadata provider")
         }
 
         // Cache episodes in database for faster status inference
         // This runs in background and doesn't block the response
-        cacheEpisodesInDatabase(parseInt(id), seasons).catch((err) =>
+        cacheEpisodesInDatabase(showId, seasons).catch((err) =>
           console.error("Failed to cache episodes:", err)
         )
 
-        res.json(seasons)
+        res.json(seasons.map((s) => toSeasonPayload(showId, s)))
       } catch (error) {
         console.error("Get seasons error:", error)
         res.status(500).json({ message: "Failed to get seasons" })
@@ -1339,7 +1336,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     authMiddleware,
     async (req: AuthRequest, res: Response) => {
       try {
-        const { id } = req.params
+        const showId = await resolveShowId(req.params.id)
+        if (!showId) {
+          return res.status(404).json({ message: "Show not found" })
+        }
 
         // season/episode rather than seasonNumber/episodeNumber: this is a
         // reshape the client expects, not just a case conversion.
@@ -1353,7 +1353,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           .where(
             and(
               eq(watchProgress.userId, req.userId!),
-              eq(watchProgress.showId, parseInt(id))
+              eq(watchProgress.showId, showId)
             )
           )
 
@@ -1371,9 +1371,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     authMiddleware,
     async (req: AuthRequest, res: Response) => {
       try {
-        const { id } = req.params
         const { season, episode, watched } = req.body
-        const showId = parseInt(id)
+        const showId = await resolveShowId(req.params.id)
+        if (!showId) {
+          return res.status(404).json({ message: "Show not found" })
+        }
 
         if (watched) {
           const airDate = await getEpisodeAirDate(showId, season, episode)
@@ -1422,30 +1424,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     authMiddleware,
     async (req: AuthRequest, res: Response) => {
       try {
-        const { id, seasonNumber } = req.params
+        const { seasonNumber } = req.params
         const { watched } = req.body
+        const showId = await resolveShowId(req.params.id)
+        if (!showId) {
+          return res.status(404).json({ message: "Show not found" })
+        }
 
         // Get season details to know episode count
-        const season = await getTVShowSeason(
-          parseInt(id),
-          parseInt(seasonNumber)
-        )
+        const season = await (
+          await metadataFor(showId)
+        ).getSeason(parseInt(seasonNumber))
 
-        if (!season.episodes) {
+        if (!season.episodes.length) {
           return res.status(404).json({ message: "Season not found" })
         }
 
         // Only mark aired episodes
-        const airedEpisodes = season.episodes.filter((ep: any) =>
-          isEpisodeAired(ep.air_date)
+        const airedEpisodes = season.episodes.filter((ep) =>
+          isEpisodeAired(ep.airDate)
         )
 
         // Upsert aired episodes only
-        const progressRecords = airedEpisodes.map((ep: any) => ({
+        const progressRecords = airedEpisodes.map((ep) => ({
           userId: req.userId!,
-          showId: parseInt(id),
+          showId,
           seasonNumber: parseInt(seasonNumber),
-          episodeNumber: ep.episode_number,
+          episodeNumber: ep.episodeNumber,
           watched,
           watchedAt: watched ? new Date() : null,
         }))
@@ -1453,14 +1458,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await upsertWatchProgress(progressRecords)
 
         if (watched && progressRecords.length > 0) {
-          await ensureUserShow(req.userId!, parseInt(id))
+          await ensureUserShow(req.userId!, showId)
         }
 
         // Await the status recompute so the response the client invalidates
         // against already reflects the new status. Fire-and-forget here meant
         // the refetch raced the write and showed a stale status.
         try {
-          await updateInferredStatus(req.userId!, parseInt(id))
+          await updateInferredStatus(req.userId!, showId)
         } catch (err) {
           console.error("Status update failed:", err)
         }
@@ -1479,11 +1484,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     authMiddleware,
     async (req: AuthRequest, res: Response) => {
       try {
-        const { id } = req.params
         // Named episodeInputs, not episodes: the request body would otherwise
         // shadow the imported episodes table for the rest of this handler.
         const { episodes: episodeInputs } = req.body
-        const showId = parseInt(id)
+        const showId = await resolveShowId(req.params.id)
+        if (!showId) {
+          return res.status(404).json({ message: "Show not found" })
+        }
 
         if (!Array.isArray(episodeInputs) || episodeInputs.length === 0) {
           return res.status(400).json({ message: "Episodes array is required" })
@@ -1555,7 +1562,7 @@ async function runValidateStatusJob({
   runId: string
   userId: string
   scope: "all" | "caught_up_only" | "completed_recheck"
-  targetShowId?: number
+  targetShowId?: string
 }) {
   const runStartMs = Date.now()
   try {
@@ -1609,25 +1616,25 @@ async function runValidateStatusJob({
       const showStartMs = Date.now()
       try {
         console.log(`[validate-status:${runId}] show start`, { showId })
-        // This job is what keeps our database current with TMDB, so it always
-        // goes to the source. Serving it a cached response would mean
-        // "refreshing" our source of truth with data we already had. The fresh
-        // results are written back to the cache, so read paths benefit too.
-        const tmdbShow = await upsertShowFromTmdb(showId, {
-          forceRefresh: true,
-        })
-        if (tmdbShow?.number_of_seasons) {
+        // This job is what keeps our database current with the provider, so
+        // it always goes to the source. Serving it a cached response would
+        // mean "refreshing" our source of truth with data we already had. The
+        // fresh results are written back to the cache, so read paths benefit
+        // too.
+        const refreshed = await refreshShow(showId, { forceRefresh: true })
+        if (refreshed?.numberOfSeasons) {
           // Show details are one cheap call and tell us whether anything can
           // have changed. Refetching every season is the expensive part, so
           // skip it for a finished show whose episode count already matches —
           // nothing can move. Anything still running is always refetched,
           // since air dates shift without the count changing.
-          if (await needsEpisodeRefresh(showId, tmdbShow)) {
+          if (await needsEpisodeRefresh(showId, refreshed)) {
+            const source = await metadataFor(showId)
             const seasons = await Promise.all(
               Array.from(
-                { length: tmdbShow.number_of_seasons },
+                { length: refreshed.numberOfSeasons },
                 (_, i) => i + 1
-              ).map((n) => getTVShowSeason(showId, n, { forceRefresh: true }))
+              ).map((n) => source.getSeason(n, { forceRefresh: true }))
             )
             await cacheEpisodesInDatabase(showId, seasons)
           } else {
@@ -1668,37 +1675,6 @@ async function runValidateStatusJob({
   }
 }
 
-async function upsertShowFromTmdb(
-  showId: number,
-  options: TmdbFetchOptions = {}
-) {
-  const tmdbShow = await getTVShowDetails(showId, options)
-  const values = {
-    id: tmdbShow.id,
-    name: tmdbShow.name,
-    overview: tmdbShow.overview,
-    posterPath: tmdbShow.poster_path,
-    backdropPath: tmdbShow.backdrop_path,
-    firstAirDate: tmdbShow.first_air_date,
-    voteAverage: tmdbShow.vote_average?.toString(),
-    numberOfSeasons: tmdbShow.number_of_seasons,
-    numberOfEpisodes: tmdbShow.number_of_episodes,
-    status: tmdbShow.status,
-    genres: tmdbShow.genres?.map((g: any) => g.name),
-    tmdbData: tmdbShow,
-    lastUpdated: new Date(),
-  }
-  try {
-    await db
-      .insert(shows)
-      .values(values)
-      .onConflictDoUpdate({ target: shows.id, set: values })
-  } catch (error) {
-    console.error("Show upsert error:", error)
-  }
-  return tmdbShow
-}
-
 type GetShowsWithProgressOptions = {
   page?: number
   limit?: number
@@ -1709,7 +1685,7 @@ type GetShowsWithProgressOptions = {
 type UserShowRow = {
   id: string
   userId: string
-  showId: number
+  showId: string
   status: string
   rating: number | null
   notes: string | null
@@ -1725,7 +1701,7 @@ type UserShowRow = {
 async function batchShowProgress(
   userId: string,
   rows: UserShowRow[],
-  showsById: Record<number, Record<string, unknown>>
+  showsById: Record<string, Record<string, unknown>>
 ) {
   const showIds = rows.map((us) => us.showId)
 
@@ -1762,7 +1738,7 @@ async function batchShowProgress(
   ])
 
   // Group watch progress by show
-  const watchedByShow: Record<number, Set<string>> = {}
+  const watchedByShow: Record<string, Set<string>> = {}
   for (const row of watchProgressRows) {
     if (!watchedByShow[row.showId]) watchedByShow[row.showId] = new Set()
     watchedByShow[row.showId].add(`${row.seasonNumber}-${row.episodeNumber}`)
@@ -1770,7 +1746,7 @@ async function batchShowProgress(
 
   // Group episodes by show (already ordered asc)
   type EpisodeRow = (typeof episodeRows)[number]
-  const episodesByShow: Record<number, EpisodeRow[]> = {}
+  const episodesByShow: Record<string, EpisodeRow[]> = {}
   for (const ep of episodeRows) {
     if (!episodesByShow[ep.showId]) episodesByShow[ep.showId] = []
     episodesByShow[ep.showId].push(ep)
@@ -1794,7 +1770,7 @@ async function batchShowProgress(
         )
       : null
 
-    // Fall back to the unfiltered TMDB episode count if we don't have
+    // Fall back to the provider's unfiltered episode count if we don't have
     // cached episodes yet, so we don't regress to "0/1" for such shows.
     const watchedEpisodes = airedKeys
       ? Array.from(watched).filter((key) => airedKeys.has(key)).length
@@ -1882,7 +1858,7 @@ async function getShowsWithProgress(
     const [total, joined] = await Promise.all([
       countOf(userShows, userShows.showId, where),
       db
-        .select({ us: userShows, show: shows })
+        .select({ us: userShows, show: publicShowColumns })
         .from(userShows)
         .innerJoin(shows, eq(shows.id, userShows.showId))
         .where(where)
@@ -1910,7 +1886,7 @@ async function getShowsWithProgress(
           addedAt: v.addedAt,
           updatedAt: v.updatedAt,
           lastWatchAt: v.lastWatchAt,
-          show: shows,
+          show: publicShowColumns,
         })
         .from(v)
         .innerJoin(shows, eq(shows.id, v.showId))
@@ -1939,7 +1915,7 @@ async function getShowsWithProgress(
           nextAirDate: v.nextAirDate,
           nextSeasonNumber: v.nextSeasonNumber,
           nextEpisodeNumber: v.nextEpisodeNumber,
-          show: shows,
+          show: publicShowColumns,
         })
         .from(v)
         .innerJoin(shows, eq(shows.id, v.showId))
@@ -1987,7 +1963,7 @@ async function getShowsWithProgress(
   return { shows: result, total: count, page, totalPages }
 }
 
-async function findNextUnwatchedEpisode(userId: string, showId: number) {
+async function findNextUnwatchedEpisode(userId: string, showId: string) {
   try {
     // Get show details to know how many seasons
     const [show] = await db
@@ -2020,14 +1996,15 @@ async function findNextUnwatchedEpisode(userId: string, showId: number) {
     )
 
     // Iterate through seasons to find first unwatched episode
+    const source = await metadataFor(showId)
     for (let seasonNum = 1; seasonNum <= show.numberOfSeasons; seasonNum++) {
       try {
-        const seasonData = await getTVShowSeason(showId, seasonNum)
-        if (seasonData.episodes && seasonData.episodes.length > 0) {
+        const seasonData = await source.getSeason(seasonNum)
+        if (seasonData.episodes.length > 0) {
           for (const episode of seasonData.episodes) {
-            const key = `${seasonNum}-${episode.episode_number}`
+            const key = `${seasonNum}-${episode.episodeNumber}`
             if (!watchedSet.has(key)) {
-              const airDate = episode.air_date as string | null
+              const airDate = episode.airDate
               const daysUntil = airDate
                 ? Math.ceil(
                     (parseAirDate(airDate)!.getTime() - Date.now()) / 86400000
@@ -2035,7 +2012,7 @@ async function findNextUnwatchedEpisode(userId: string, showId: number) {
                 : null
               return {
                 season: seasonNum,
-                episode: episode.episode_number,
+                episode: episode.episodeNumber,
                 name: episode.name,
                 airDate,
                 daysUntil,
@@ -2058,7 +2035,7 @@ async function findNextUnwatchedEpisode(userId: string, showId: number) {
   }
 }
 
-async function calculateShowProgress(userId: string, showId: number) {
+async function calculateShowProgress(userId: string, showId: string) {
   const now = new Date().toISOString()
   const fetchAiredEpisodes = () =>
     db
@@ -2118,7 +2095,7 @@ async function calculateShowProgress(userId: string, showId: number) {
 
 async function markShowEpisodesWatched(
   userId: string,
-  showId: number,
+  showId: string,
   watched: boolean = true
 ) {
   try {
@@ -2134,21 +2111,22 @@ async function markShowEpisodesWatched(
       return
     }
 
-    // Fetch all episodes for all seasons from TMDB
+    // Fetch all episodes for all seasons from the provider
     const allEpisodes: Array<{ seasonNumber: number; episodeNumber: number }> =
       []
 
+    const source = await metadataFor(showId)
     for (let seasonNum = 1; seasonNum <= show.numberOfSeasons; seasonNum++) {
       try {
-        const seasonData = await getTVShowSeason(showId, seasonNum)
-        if (seasonData.episodes && seasonData.episodes.length > 0) {
+        const seasonData = await source.getSeason(seasonNum)
+        if (seasonData.episodes.length > 0) {
           // Only mark aired episodes
           seasonData.episodes
-            .filter((episode: any) => isEpisodeAired(episode.air_date))
-            .forEach((episode: any) => {
+            .filter((episode) => isEpisodeAired(episode.airDate))
+            .forEach((episode) => {
               allEpisodes.push({
                 seasonNumber: seasonNum,
-                episodeNumber: episode.episode_number,
+                episodeNumber: episode.episodeNumber,
               })
             })
         }
@@ -2192,12 +2170,12 @@ async function markShowEpisodesWatched(
   }
 }
 
-// Returns a specific episode's air date, refreshing that season from TMDB if
+// Returns a specific episode's air date, refreshing that season from the provider if
 // it's missing from the cache (handles shows whose cache is stale/partial,
 // which ensureEpisodesCached's whole-show check won't catch). Returns null if
 // the episode can't be found even after a live check.
 async function getEpisodeAirDate(
-  showId: number,
+  showId: string,
   seasonNumber: number,
   episodeNumber: number
 ): Promise<string | null> {
@@ -2216,12 +2194,10 @@ async function getEpisodeAirDate(
   if (cached) return cached.airDate
 
   try {
-    const season = await getTVShowSeason(showId, seasonNumber)
+    const season = await (await metadataFor(showId)).getSeason(seasonNumber)
     await cacheEpisodesInDatabase(showId, [season])
-    const ep = (season.episodes || []).find(
-      (e: any) => e.episode_number === episodeNumber
-    )
-    return ep?.air_date ?? null
+    const ep = season.episodes.find((e) => e.episodeNumber === episodeNumber)
+    return ep?.airDate ?? null
   } catch (err) {
     console.error(
       `Failed to refresh season ${seasonNumber} for show ${showId}:`,
@@ -2232,38 +2208,38 @@ async function getEpisodeAirDate(
 }
 
 // True when a show's episodes could have changed since we last cached them.
-// A finished show whose cached episode count already matches TMDB cannot have
-// moved, so its seasons don't need refetching — that's the bulk of a sweep's
-// cost. Anything still running always refreshes: air dates shift for upcoming
-// episodes without the episode count changing at all.
+// A finished show whose cached episode count already matches the provider
+// cannot have moved, so its seasons don't need refetching — that's the bulk of
+// a sweep's cost. Anything still running always refreshes: air dates shift for
+// upcoming episodes without the episode count changing at all.
 async function needsEpisodeRefresh(
-  showId: number,
-  tmdbShow: { status?: string; number_of_episodes?: number }
+  showId: string,
+  show: Pick<ProviderShow, "status" | "numberOfEpisodes">
 ): Promise<boolean> {
-  const isEnded = tmdbShow.status === "Ended" || tmdbShow.status === "Canceled"
+  const isEnded = show.status === "Ended" || show.status === "Canceled"
   if (!isEnded) return true
-  if (!tmdbShow.number_of_episodes) return true
+  if (!show.numberOfEpisodes) return true
 
   try {
     const [row] = await db
       .select({ count: sql<number>`count(*)::int` })
       .from(episodes)
       .where(eq(episodes.showId, showId))
-    return row.count !== tmdbShow.number_of_episodes
+    return row.count !== show.numberOfEpisodes
   } catch {
     return true
   }
 }
 
 // Rebuild the seasons payload from the episodes table. Returns null when the
-// cache can't stand in for TMDB — no rows at all, or a season missing entirely
+// cache can't stand in for the provider — no rows at all, or a season missing entirely
 // (a newly announced season won't be there yet).
 async function readSeasonsFromCache(
-  showId: number,
+  showId: string,
   seasonNums: number[]
-): Promise<any[] | null> {
-  // The rows come back camelCase, but this payload stands in for TMDB's, so
-  // the output stays snake_case to match TMDBSeason.
+): Promise<ShowSeason[] | null> {
+  // The rows come back camelCase; this builds the API's published season
+  // shape directly, the same one toSeasonPayload produces from a provider.
   let rows: {
     seasonNumber: number
     episodeNumber: number
@@ -2324,8 +2300,8 @@ async function readSeasonsFromCache(
   }))
 }
 
-// Ensure episodes are cached for a show (fetches from TMDB if missing). No-op if already cached.
-async function ensureEpisodesCached(showId: number): Promise<void> {
+// Ensure episodes are cached for a show (fetches from the provider if missing). No-op if already cached.
+async function ensureEpisodesCached(showId: string): Promise<void> {
   const [cachedCount] = await db
     .select({ value: sql<number>`count(*)::int` })
     .from(episodes)
@@ -2344,41 +2320,41 @@ async function ensureEpisodesCached(showId: number): Promise<void> {
   let show = await selectSeasonCount()
 
   if (!show?.numberOfSeasons) {
-    await upsertShowFromTmdb(showId)
+    await refreshShow(showId)
     show = await selectSeasonCount()
   }
 
   const n = show?.numberOfSeasons
   if (!n) return
 
+  const source = await metadataFor(showId)
   const seasons = await Promise.all(
-    Array.from({ length: n }, (_, i) => i + 1).map((s) =>
-      getTVShowSeason(showId, s)
-    )
+    Array.from({ length: n }, (_, i) => i + 1).map((s) => source.getSeason(s))
   )
   await cacheEpisodesInDatabase(showId, seasons)
 }
 
 // Cache episodes in the database for faster lookups
-async function cacheEpisodesInDatabase(showId: number, seasons: any[]) {
+async function cacheEpisodesInDatabase(
+  showId: string,
+  seasons: ProviderSeason[]
+) {
   try {
-    // Typed rather than any[]: these are column names now, and an any[] here
-    // silently hid the snake_case keys this used to push.
     const episodesToCache: (typeof episodes.$inferInsert)[] = []
 
     for (const season of seasons) {
-      if (!season.episodes || season.season_number === 0) continue
+      if (season.seasonNumber === 0) continue
 
       for (const episode of season.episodes) {
         episodesToCache.push({
           showId,
-          seasonNumber: season.season_number,
-          episodeNumber: episode.episode_number,
+          seasonNumber: season.seasonNumber,
+          episodeNumber: episode.episodeNumber,
           name: episode.name,
-          airDate: episode.air_date,
+          airDate: episode.airDate,
           runtime: episode.runtime,
           overview: episode.overview,
-          stillPath: episode.still_path,
+          stillPath: episode.stillPath,
         })
       }
     }
@@ -2423,7 +2399,7 @@ async function cacheEpisodesInDatabase(showId: number, seasons: any[]) {
 // updateInferredStatus, which UPDATEs user_shows by (user_id, show_id), matches
 // zero rows and silently does nothing. Adding the show later then inherits that
 // orphaned progress, arriving with a status that contradicts it.
-async function ensureUserShow(userId: string, showId: number): Promise<void> {
+async function ensureUserShow(userId: string, showId: string): Promise<void> {
   // Seeded, not decided: updateInferredStatus runs immediately after every
   // caller and replaces this with the status the progress actually implies.
   // onConflictDoNothing replaces a select-then-insert that could double-insert
@@ -2443,7 +2419,7 @@ async function ensureUserShow(userId: string, showId: number): Promise<void> {
 // Uses cached episodes from the database for accurate aired episode counting
 async function updateInferredStatus(
   userId: string,
-  showId: number
+  showId: string
 ): Promise<string | null> {
   try {
     // Get show status
@@ -2490,7 +2466,7 @@ async function updateInferredStatus(
 
     let totalAiredEpisodes = await countAired()
 
-    // If no episodes cached yet, try to fetch and cache from TMDB, then re-query
+    // If no episodes cached yet, try to fetch and cache from the provider, then re-query
     if (totalAiredEpisodes === 0) {
       await ensureEpisodesCached(showId)
       totalAiredEpisodes = await countAired()
@@ -2504,7 +2480,7 @@ async function updateInferredStatus(
 
     // Determine new status based on aired episodes
     const newStatus = inferShowStatus({
-      tmdbStatus: show.status,
+      productionStatus: show.status,
       watchedEpisodes: watchedCount,
       totalAiredEpisodes,
     })

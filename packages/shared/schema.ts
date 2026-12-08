@@ -10,6 +10,7 @@ import {
 } from "drizzle-orm/pg-core"
 
 export * from "./episode-utils"
+export * from "./images"
 export * from "./episode-progress"
 
 // Users table.
@@ -25,9 +26,16 @@ export const users = pgTable("users", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 })
 
-// TV Shows table - from TMDB
+// The id is ours. The metadata provider's id for the same show is data, held
+// in provider/providerId, so changing providers re-points those two columns
+// rather than every key that references a show.
 export const shows = pgTable("shows", {
-  id: integer("id").primaryKey(), // TMDB ID
+  id: text("id")
+    .primaryKey()
+    .default(sql`gen_random_uuid()::text`),
+  provider: text("provider").notNull(),
+  providerId: integer("provider_id").notNull(),
+  imdbId: text("imdb_id"),
   name: text("name").notNull(),
   overview: text("overview"),
   posterPath: text("poster_path"),
@@ -38,9 +46,28 @@ export const shows = pgTable("shows", {
   numberOfEpisodes: integer("number_of_episodes"),
   status: text("status"),
   genres: text("genres").array(),
-  tmdbData: jsonb("tmdb_data"), // Store full TMDB response
+  providerData: jsonb("provider_data"),
   lastUpdated: timestamp("last_updated").defaultNow().notNull(),
 })
+
+/**
+ * The show columns the API sends. An allowlist rather than an exclusion, so a
+ * server-only column added later stays server-only unless it is added here.
+ */
+export const publicShowColumns = {
+  id: shows.id,
+  name: shows.name,
+  overview: shows.overview,
+  posterPath: shows.posterPath,
+  backdropPath: shows.backdropPath,
+  firstAirDate: shows.firstAirDate,
+  voteAverage: shows.voteAverage,
+  numberOfSeasons: shows.numberOfSeasons,
+  numberOfEpisodes: shows.numberOfEpisodes,
+  status: shows.status,
+  genres: shows.genres,
+  lastUpdated: shows.lastUpdated,
+}
 
 // User's show collection
 export const userShows = pgTable("user_shows", {
@@ -50,7 +77,7 @@ export const userShows = pgTable("user_shows", {
   userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
-  showId: integer("show_id")
+  showId: text("show_id")
     .notNull()
     .references(() => shows.id, { onDelete: "cascade" }),
   status: text("status").notNull(), // "want_to_watch", "watching", "caught_up", "completed", "stopped"
@@ -65,7 +92,7 @@ export const episodes = pgTable("episodes", {
   id: text("id")
     .primaryKey()
     .default(sql`gen_random_uuid()::text`),
-  showId: integer("show_id")
+  showId: text("show_id")
     .notNull()
     .references(() => shows.id, { onDelete: "cascade" }),
   seasonNumber: integer("season_number").notNull(),
@@ -85,7 +112,7 @@ export const watchProgress = pgTable("watch_progress", {
   userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
-  showId: integer("show_id")
+  showId: text("show_id")
     .notNull()
     .references(() => shows.id, { onDelete: "cascade" }),
   seasonNumber: integer("season_number").notNull(),
@@ -119,7 +146,7 @@ export const deviceTokens = pgTable("device_tokens", {
 export const userShowsWithLastWatch = pgView("user_shows_with_last_watch", {
   id: text("id"),
   userId: text("user_id"),
-  showId: integer("show_id"),
+  showId: text("show_id"),
   status: text("status"),
   rating: integer("rating"),
   notes: text("notes"),
@@ -131,7 +158,7 @@ export const userShowsWithLastWatch = pgView("user_shows_with_last_watch", {
 export const userShowsWithNextAir = pgView("user_shows_with_next_air", {
   id: text("id"),
   userId: text("user_id"),
-  showId: integer("show_id"),
+  showId: text("show_id"),
   status: text("status"),
   rating: integer("rating"),
   notes: text("notes"),
@@ -149,6 +176,8 @@ export const userShowsWithNextAir = pgView("user_shows_with_next_air", {
 export type User = typeof users.$inferSelect
 
 export type Show = typeof shows.$inferSelect
+
+export type PublicShow = Pick<Show, keyof typeof publicShowColumns>
 
 export type UserShow = typeof userShows.$inferSelect
 
@@ -169,7 +198,7 @@ export type PaginatedShowsResponse = {
 }
 
 export type SearchResponse = {
-  results: TMDBShow[]
+  results: ShowSearchResult[]
   page: number
   totalPages: number
   totalResults: number
@@ -196,7 +225,7 @@ export type ShowStats = {
   episodesWatched: number
 }
 
-export type ShowWithProgress = Show & {
+export type ShowWithProgress = PublicShow & {
   userShow?: UserShow
   watchedEpisodes?: number
   totalEpisodes?: number
@@ -204,8 +233,8 @@ export type ShowWithProgress = Show & {
   nextEpisode?: NextEpisode
 }
 
-export type TMDBShow = {
-  id: number
+export type ShowSearchResult = {
+  id: string
   name: string
   overview: string
   poster_path: string | null
@@ -218,19 +247,27 @@ export type TMDBShow = {
   genres?: Array<{ id: number; name: string }>
 }
 
-export type TMDBSeason = {
-  id: number
+export type ShowSeason = {
+  /**
+   * Ours, not the provider's: "<showId>-<season>". The seasons endpoint can
+   * answer from the episodes table or from the provider, and those two paths
+   * have no identifier in common — the episodes table never stored the
+   * provider's. A value derived from the numbers both paths do have is stable
+   * across them, and across a change of provider.
+   */
+  id: string
   season_number: number
   name: string
   overview: string
   poster_path: string | null
   air_date: string
   episode_count: number
-  episodes?: TMDBEpisode[]
+  episodes?: SeasonEpisode[]
 }
 
-export type TMDBEpisode = {
-  id: number
+export type SeasonEpisode = {
+  /** Ours: "<showId>-<season>-<episode>". See ShowSeason.id. */
+  id: string
   episode_number: number
   season_number: number
   name: string

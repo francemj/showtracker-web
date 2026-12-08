@@ -43,7 +43,7 @@ function tryRun(
 }
 
 /**
- * Refreshes show metadata from TMDB and re-runs status inference, keeping the
+ * Refreshes show metadata from the provider and re-runs status inference, keeping the
  * database current as the source of truth.
  *
  * This used to run on every route change, which meant a full library sweep for

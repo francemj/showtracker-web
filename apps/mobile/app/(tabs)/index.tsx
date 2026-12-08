@@ -24,6 +24,7 @@ import type {
   ShowStats,
   PaginatedShowsResponse,
 } from "@showtracker/shared"
+import { imageUrl } from "@showtracker/shared"
 import {
   useAppTheme,
   STATUS_COLORS,
@@ -38,8 +39,6 @@ import {
 import { invalidateStatusRelatedQueries } from "../../lib/statusValidation"
 import { CONTENT_MAX_WIDTH, SCREEN_PADDING } from "../../lib/layout"
 
-const TMDB_W300 = "https://image.tmdb.org/t/p/w300"
-const TMDB_W780 = "https://image.tmdb.org/t/p/w780"
 const DASHBOARD_LIMIT = 6
 const HERO_HEIGHT = 420
 
@@ -64,11 +63,8 @@ function HeroSection({
   const insets = useSafeAreaInsets()
   const sp = STATUS_COLORS.watching
   const next = show.nextEpisode
-  const backdropUri = show.backdropPath
-    ? `${TMDB_W780}${show.backdropPath}`
-    : show.posterPath
-      ? `${TMDB_W780}${show.posterPath}`
-      : null
+  const backdropUri =
+    imageUrl(show.backdropPath, "w780") ?? imageUrl(show.posterPath, "w780")
 
   return (
     <View style={styles.heroContainer}>
@@ -272,7 +268,7 @@ function CarouselCard({
 }) {
   const t = useAppTheme()
   const router = useRouter()
-  const posterUri = show.posterPath ? `${TMDB_W300}${show.posterPath}` : null
+  const posterUri = imageUrl(show.posterPath, "w300")
   const isCaughtUp = status === "caught_up"
   const progress =
     show.watchedEpisodes != null &&

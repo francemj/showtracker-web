@@ -21,7 +21,8 @@ import { useRouter, useNavigation } from "expo-router"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useBottomTabBarHeight } from "expo-router/js-tabs"
 import { apiRequest } from "@showtracker/api-client"
-import type { TMDBShow, UserShow, SearchResponse } from "@showtracker/shared"
+import type { ShowSearchResult, UserShow, SearchResponse } from "@showtracker/shared"
+import { imageUrl } from "@showtracker/shared"
 import {
   useAppTheme,
   STATUS_COLORS,
@@ -34,8 +35,6 @@ import {
   MONO,
   MONO_500,
 } from "../../lib/theme"
-
-const TMDB_W200 = "https://image.tmdb.org/t/p/w200"
 
 function CollectionBadge({ status }: { status: StatusKey }) {
   const sp = STATUS_COLORS[status]
@@ -52,9 +51,9 @@ function SearchResultRow({
   onAdd,
   isPending,
 }: {
-  show: TMDBShow
+  show: ShowSearchResult
   userShow: UserShow | undefined
-  onAdd: (showId: number, status?: string) => void
+  onAdd: (showId: string, status?: string) => void
   isPending: boolean
 }) {
   const t = useAppTheme()
@@ -71,6 +70,7 @@ function SearchResultRow({
   const isReturning = effectiveStatus === "Returning Series"
 
   const collectionStatus = userShow?.status as StatusKey | undefined
+  const posterUri = imageUrl(show.poster_path, "w200")
 
   return (
     <TouchableOpacity
@@ -86,11 +86,8 @@ function SearchResultRow({
     >
       {/* Poster */}
       <View style={styles.posterWrap}>
-        {show.poster_path ? (
-          <Image
-            source={{ uri: `${TMDB_W200}${show.poster_path}` }}
-            style={styles.poster}
-          />
+        {posterUri ? (
+          <Image source={{ uri: posterUri }} style={styles.poster} />
         ) : (
           <View style={[styles.poster, { backgroundColor: t.surfaceAlt }]} />
         )}
@@ -252,7 +249,7 @@ export default function SearchScreen() {
       showId,
       status,
     }: {
-      showId: number
+      showId: string
       status?: string
     }) => {
       await apiRequest("POST", "/api/user/shows", {
@@ -266,7 +263,7 @@ export default function SearchScreen() {
     },
   })
 
-  const findUserShow = (showId: number) =>
+  const findUserShow = (showId: string) =>
     userShows?.find((us) => us.showId === showId)
 
   return (
