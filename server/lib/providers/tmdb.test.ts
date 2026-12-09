@@ -237,9 +237,17 @@ describe("when Redis is down", () => {
   }
 
   async function timed<T>(work: Promise<T>) {
+    // AbortSignal.timeout's timer doesn't hold the process open. In production
+    // the request in flight does; here nothing would, and Node 20's runner
+    // calls the test abandoned before the timeout fires.
+    const holdOpen = setInterval(() => {}, 1000)
     const start = Date.now()
-    const result = await work
-    return { result, ms: Date.now() - start }
+    try {
+      const result = await work
+      return { result, ms: Date.now() - start }
+    } finally {
+      clearInterval(holdOpen)
+    }
   }
 
   it("still answers quickly when Redis refuses connections", async () => {
