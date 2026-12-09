@@ -76,6 +76,12 @@ Config is loaded from **`.env.<NODE_ENV>`** (e.g. `.env.development`, `.env.prod
 | `PORT` | Server | Optional; default **3000** locally |
 | `RESEND_API_KEY` | Server | Transactional email for password reset |
 | `EMAIL_FROM` | Server | Sender address for that email |
+| `SENTRY_DSN` | Server | Sentry error tracking; unset means Sentry is off |
+| `VITE_SENTRY_DSN` | Web build | Browser Sentry DSN; unset means Sentry is off |
+| `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT` | Web build (Vercel), EAS | Source-map upload; web uploads only when the token is set. EAS builds need all three, or `SENTRY_DISABLE_AUTO_UPLOAD=true` |
+| `EXPO_PUBLIC_SENTRY_DSN` | Mobile (Metro and EAS env) | Mobile Sentry DSN; inlined at bundle time |
+
+`GET /api/health` (no auth, uncached) checks Postgres and Redis: 200 with `status` `ok` or `degraded` (Redis down), 503 when the database is down.
 
 Passkey app-association variables (`IOS_TEAM_ID`, `ANDROID_SHA256_FINGERPRINT`, `ANDROID_APK_KEY_HASH`, …) are documented in [AUTH.md](./AUTH.md).
 

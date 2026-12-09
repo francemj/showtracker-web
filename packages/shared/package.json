@@ -4,7 +4,8 @@
   "type": "commonjs",
   "exports": {
     ".": "./schema.ts",
-    "./status": "./status.ts"
+    "./status": "./status.ts",
+    "./sentry-scrub": "./sentry-scrub.ts"
   },
   "peerDependencies": {
     "drizzle-orm": "*"

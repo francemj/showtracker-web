@@ -11,6 +11,7 @@ import {
   startRegistration,
   browserSupportsWebAuthn,
 } from "@simplewebauthn/browser"
+import { setUser as setSentryUser } from "@sentry/react"
 import { apiRequest } from "./queryClient"
 
 interface User {
@@ -60,6 +61,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     checkAuth()
   }, [checkAuth])
+
+  useEffect(() => {
+    setSentryUser(user ? { id: user.id } : null)
+  }, [user])
 
   const login = async (email: string, password: string) => {
     const res = await apiRequest("POST", "/api/auth/login", { email, password })

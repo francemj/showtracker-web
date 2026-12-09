@@ -1,10 +1,12 @@
-const { getDefaultConfig } = require("expo/metro-config")
+// Sentry's wrapper around Expo's default config adds debug ids to the bundle,
+// which is how uploaded source maps are matched to it.
+const { getSentryExpoConfig } = require("@sentry/react-native/metro")
 const path = require("path")
 
 const projectRoot = __dirname
 const monorepoRoot = path.resolve(projectRoot, "../..")
 
-const config = getDefaultConfig(projectRoot)
+const config = getSentryExpoConfig(projectRoot)
 
 config.watchFolders = [monorepoRoot]
 

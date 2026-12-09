@@ -1,6 +1,8 @@
+// First, so Sentry is initialised before express loads.
+import { Sentry, sentryEnabled } from "../server/lib/sentry"
 import express, { type Request, Response, NextFunction } from "express"
 import cors from "cors"
-import "../server/env-config"
+import { waitUntil } from "@vercel/functions"
 import { APP_URL } from "../server/lib/app-url"
 import { registerRoutes } from "../server/routes"
 
@@ -26,6 +28,11 @@ declare module "http" {
 
 // Create and configure Express app
 const app = express()
+
+// A scope per request, so the user id authMiddleware records stays on that
+// request's errors. Sentry's own http instrumentation would do this, but on
+// Vercel the runtime creates its server before this module loads Sentry.
+app.use((_req, _res, next) => Sentry.withIsolationScope(() => next()))
 
 // CORS middleware.
 //
@@ -95,6 +102,13 @@ function errorHandler(
   res.status(status).json({ message: err.message || "Request failed" })
 }
 
+// Sentry's handler goes first and sees every error; it reports only 5xx, so a
+// 404 or a validation failure never reaches Sentry.
+function useErrorHandlers() {
+  Sentry.setupExpressErrorHandler(app)
+  app.use(errorHandler)
+}
+
 // Vercel serverless: init state and handler (export must be top-level)
 let appInitialized = false
 let initPromise: Promise<void> | null = null
@@ -104,7 +118,7 @@ async function initializeApp() {
   if (initPromise) return initPromise
   initPromise = (async () => {
     await registerRoutes(app)
-    app.use(errorHandler)
+    useErrorHandlers()
     appInitialized = true
   })()
   return initPromise
@@ -113,6 +127,9 @@ async function initializeApp() {
 // @vercel/node uses this when deployed; converts between Vercel and Express req/res
 export default async function handler(req: any, res: any) {
   await initializeApp()
+  // The function can be frozen once the response is sent, which would strand
+  // any event still queued for Sentry.
+  if (sentryEnabled) res.on("finish", () => waitUntil(Sentry.flush(2000)))
   return new Promise<void>((resolve) => {
     app(req, res, () => resolve())
   })
@@ -137,7 +154,7 @@ if (!isVercel) {
     }
 
     // Last, so it also catches errors from the Vite/static catch-all.
-    app.use(errorHandler)
+    useErrorHandlers()
 
     const port = parseInt(process.env.PORT || "3000", 10)
     server.listen(
