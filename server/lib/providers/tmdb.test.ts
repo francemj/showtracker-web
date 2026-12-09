@@ -23,8 +23,8 @@ beforeEach(() => {
   // host. Every non-TMDB request gets a 503, which puts each test on the
   // adapter's "Redis is unavailable" path -- a supported mode -- and means no
   // test can be answered from a cache instead of exercising the mapping.
-  // It answers rather than throws: Upstash retries a thrown fetch with
-  // backoff, about four seconds a call, but fails an HTTP error at once.
+  // It answers rather than throws, so these tests don't depend on how the
+  // client treats a network error; the tests at the end cover that.
   mock.method(globalThis, "fetch", async (input: string | URL | Request) => {
     const url = typeof input === "string" ? input : input.toString()
     if (url.startsWith("https://api.themoviedb.org/")) return tmdbResponse()
@@ -208,5 +208,59 @@ describe("tmdbProvider.searchShows", () => {
     const result = await tmdbProvider.searchShows("nothing")
     assert.deepEqual(result.results, [])
     assert.equal(result.totalPages, 0)
+  })
+})
+
+describe("when Redis is down", () => {
+  // Redis is only a cache, so an outage must cost a lookup almost nothing.
+  // Before the client's retries and timeout were bounded, a refused connection
+  // cost about 8.6s a lookup and a hanging one never finished.
+  const payload = { id: 1399, name: "Game of Thrones" }
+
+  function redisFails(how: "refuses" | "hangs") {
+    mock.method(
+      globalThis,
+      "fetch",
+      async (input: string | URL | Request, init?: RequestInit) => {
+        const url = typeof input === "string" ? input : input.toString()
+        if (url.startsWith("https://api.themoviedb.org/")) {
+          return Response.json(payload)
+        }
+        if (how === "refuses") throw new TypeError("fetch failed")
+        return new Promise<Response>((_, reject) =>
+          init?.signal?.addEventListener("abort", () =>
+            reject(init.signal!.reason)
+          )
+        )
+      }
+    )
+  }
+
+  async function timed<T>(work: Promise<T>) {
+    // AbortSignal.timeout's timer doesn't hold the process open. In production
+    // the request in flight does; here nothing would, and Node 20's runner
+    // calls the test abandoned before the timeout fires.
+    const holdOpen = setInterval(() => {}, 1000)
+    const start = Date.now()
+    try {
+      const result = await work
+      return { result, ms: Date.now() - start }
+    } finally {
+      clearInterval(holdOpen)
+    }
+  }
+
+  it("still answers quickly when Redis refuses connections", async () => {
+    redisFails("refuses")
+    const { result, ms } = await timed(tmdbProvider.getShow(1399))
+    assert.equal(result.name, "Game of Thrones")
+    assert.ok(ms < 1000, `took ${ms}ms`)
+  })
+
+  it("gives up on a Redis that never answers", async () => {
+    redisFails("hangs")
+    const { result, ms } = await timed(tmdbProvider.getShow(1399))
+    assert.equal(result.name, "Game of Thrones")
+    assert.ok(ms < 2500, `took ${ms}ms`)
   })
 })
