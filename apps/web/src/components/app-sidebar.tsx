@@ -21,6 +21,7 @@ import { useQuery } from "@tanstack/react-query"
 import { statusPalette, STATUS_LABEL, type StatusKey } from "@/lib/status"
 import { STATUS_ORDER, STATUS_SLUG } from "@shared/status"
 import { useTheme } from "@/components/theme-provider"
+import { LegalLinks } from "@/components/legal-layout"
 
 const primaryItems = [
   { title: "Home", url: "/", icon: Home },
@@ -245,14 +246,17 @@ export function AppSidebar() {
               <LogOut className="w-4 h-4 mr-2" />
               Sign Out
             </Button>
-            <a
-              href="https://thetvdb.com"
-              target="_blank"
-              rel="noreferrer"
-              className="block text-center font-mono text-[10.5px] text-sidebar-foreground/40 hover:underline"
-            >
-              Metadata from TheTVDB
-            </a>
+            <div className="mt-3 text-center font-mono text-[10.5px] text-sidebar-foreground/40">
+              <a
+                href="https://thetvdb.com"
+                target="_blank"
+                rel="noreferrer"
+                className="hover:underline"
+              >
+                Metadata from TheTVDB
+              </a>
+              <LegalLinks className="mt-1 block" />
+            </div>
           </>
         ) : (
           <div className="flex flex-col items-center gap-2">

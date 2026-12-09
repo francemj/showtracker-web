@@ -4,6 +4,7 @@ import { useAuth, browserSupportsWebAuthn } from "@/lib/auth"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Link } from "wouter"
 import { AuthLayout } from "@/components/auth-layout"
 
 type Mode = "signIn" | "signUp" | "forgot"
@@ -170,6 +171,20 @@ export default function AuthPage() {
         )}
         {notice && (
           <p className="font-sans text-[13px] text-foreground">{notice}</p>
+        )}
+
+        {mode === "signUp" && (
+          <p className="font-sans text-[12px] leading-relaxed text-muted-foreground">
+            By creating an account you agree to the{" "}
+            <Link href="/terms" className="text-foreground hover:underline">
+              Terms
+            </Link>{" "}
+            and{" "}
+            <Link href="/privacy" className="text-foreground hover:underline">
+              Privacy Policy
+            </Link>
+            .
+          </p>
         )}
 
         <Button

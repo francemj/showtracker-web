@@ -1,4 +1,5 @@
 import { ReactNode } from "react"
+import { LegalLinks } from "@/components/legal-layout"
 
 /**
  * The artwork is built from theme tokens rather than show posters: these
@@ -57,6 +58,8 @@ function CinematicPanel() {
           >
             Metadata from TheTVDB
           </a>
+          {" · "}
+          <LegalLinks />
         </div>
       </div>
     </div>
@@ -95,6 +98,8 @@ export function AuthLayout({
             {blurb}
           </p>
           {children}
+          {/* The panel's footer is desktop-only, so phones get the links here. */}
+          <LegalLinks className="mt-10 block font-mono text-[11px] text-muted-foreground lg:hidden" />
         </div>
       </div>
     </div>
