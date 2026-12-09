@@ -1,15 +1,21 @@
 import { Link } from "wouter"
-import { LegalLayout } from "@/components/legal-layout"
+import {
+  ContactEmail,
+  EFFECTIVE_DATE,
+  LegalLayout,
+} from "@/components/legal-layout"
 
 export default function Privacy() {
   return (
-    <LegalLayout title="Privacy Policy" updated="[EFFECTIVE DATE]">
+    <LegalLayout title="Privacy Policy" updated={EFFECTIVE_DATE}>
       <p>
         Showtracker is a TV show tracker, available at tracker.mfranceschini.dev
-        and as a mobile app. It is run by [OPERATOR NAME] ("we", "us"). This
-        policy explains what we collect, why, who helps us run the service, and
-        what you can do about it. If anything here is unclear, email [CONTACT
-        EMAIL].
+        and as a mobile app. It is run by Matt Franceschini, an individual, not
+        a company. In this policy "we" and "us" mean Matt Franceschini, who is
+        the controller of your personal data under the GDPR. This policy
+        explains what we collect, why, who helps us run the service, and what
+        you can do about it. If anything here is unclear, email <ContactEmail />
+        .
       </p>
       <p>
         The short version: we collect what we need to run your account and your
@@ -86,9 +92,10 @@ export default function Privacy() {
         <li>
           <strong>Error reports.</strong> When something breaks, we send an
           error report to Sentry. It contains technical details (the error,
-          where it happened, app or browser version and device type) and your
-          account ID. It doesn't include your email address or the content of
-          your requests.
+          where it happened, app or browser version and device type, and the
+          page or API address without its query string) and your account ID. We
+          configure it not to send your email address, IP address, cookies or
+          the content of your requests.
         </li>
       </ul>
 
@@ -140,12 +147,13 @@ export default function Privacy() {
         </li>
         <li>
           <strong>DigitalOcean</strong> hosts the server running our Postgres
-          database, where your account and library live. We run the database
-          ourselves.
+          database, where your account and library live. The server is in New
+          Jersey, USA, and we run the database ourselves.
         </li>
         <li>
-          <strong>[BACKUP STORAGE PROVIDER]</strong> stores encrypted nightly
-          database backups.
+          <strong>Cloudflare</strong> stores our nightly database backups (in
+          its R2 object storage). Backups are encrypted on our server before
+          they are sent, and Cloudflare doesn't have the key.
         </li>
         <li>
           <strong>Upstash</strong> provides a Redis cache for show information
@@ -190,7 +198,7 @@ export default function Privacy() {
 
       <h3>International transfers</h3>
       <p>
-        Our servers and most of our providers are in the United States. If you
+        Our servers and our providers' services are in the United States. If you
         use Showtracker from elsewhere, your data is transferred there. Where
         the law requires it, we rely on our providers' standard contractual
         clauses or equivalent safeguards.
@@ -208,10 +216,12 @@ export default function Privacy() {
         <li>Passkey challenges: five minutes at most.</li>
         <li>Cached show information and searches: between 1 and 12 hours.</li>
         <li>
-          Database backups: up to 12 months, after which they are deleted
-          automatically. This means deleted data can stay in a backup for up to
-          12 months. Backups are encrypted and only restored to recover from a
-          failure.
+          Database backups: we take an encrypted backup every night and keep
+          daily backups for 14 days, weekly backups for 8 weeks and monthly
+          backups for 12 months, after which they are deleted automatically.
+          This means data deleted from the live database, including a deleted
+          account, can remain in encrypted backups for up to 12 months before it
+          ages out. Backups are only restored to recover from a failure.
         </li>
         <li>
           Logs and error reports: for as long as Vercel and Sentry keep them
@@ -229,8 +239,9 @@ export default function Privacy() {
         <li>
           <strong>Delete:</strong> you can delete your account any time from
           Profile on the web or in the app. This immediately deletes your
-          account, password hash, passkeys, sessions, library and watch history.
-          You can also ask us to do it by email.
+          account, password hash, passkeys, sessions, library and watch history
+          from the live database. Copies in our encrypted backups age out within
+          12 months (see above). You can also ask us to do it by email.
         </li>
         <li>
           <strong>Portability, objection and restriction:</strong> email us and
@@ -321,7 +332,7 @@ export default function Privacy() {
 
       <h2>Contact</h2>
       <p>
-        Questions or requests: [CONTACT EMAIL]. See also our{" "}
+        Questions or requests: <ContactEmail />. See also our{" "}
         <Link href="/terms">Terms of Service</Link>.
       </p>
     </LegalLayout>

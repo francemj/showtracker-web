@@ -1,12 +1,16 @@
 import { Link } from "wouter"
-import { LegalLayout } from "@/components/legal-layout"
+import {
+  ContactEmail,
+  EFFECTIVE_DATE,
+  LegalLayout,
+} from "@/components/legal-layout"
 
 export default function Terms() {
   return (
-    <LegalLayout title="Terms of Service" updated="[EFFECTIVE DATE]">
+    <LegalLayout title="Terms of Service" updated={EFFECTIVE_DATE}>
       <p>
-        These terms are an agreement between you and [OPERATOR NAME] ("we",
-        "us") for your use of Showtracker, on the web at
+        These terms are an agreement between you and Matt Franceschini, an
+        individual ("we", "us") for your use of Showtracker, on the web at
         tracker.mfranceschini.dev and in our mobile apps. By creating an account
         or using Showtracker, you agree to them. If you don't agree, please
         don't use the service.
@@ -37,7 +41,7 @@ export default function Terms() {
         </li>
         <li>
           Keep your password and devices secure. You are responsible for what
-          happens under your account. Tell us at [CONTACT EMAIL] if you think
+          happens under your account. Tell us at <ContactEmail /> if you think
           someone else has access to it.
         </li>
         <li>One person per account.</li>
@@ -141,7 +145,9 @@ export default function Terms() {
       </p>
 
       <h2>Contact</h2>
-      <p>Questions about these terms: [CONTACT EMAIL].</p>
+      <p>
+        Questions about these terms: <ContactEmail />.
+      </p>
     </LegalLayout>
   )
 }
