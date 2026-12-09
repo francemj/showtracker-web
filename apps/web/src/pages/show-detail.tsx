@@ -29,6 +29,7 @@ import {
   buildEpisodesToMark,
   buildEpisodesToUnmark,
   findLastAiredEpisode,
+  specialPlacement,
 } from "@shared/schema"
 import { queryClient, apiRequest } from "@/lib/queryClient"
 import { useToast } from "@/hooks/use-toast"
@@ -90,6 +91,12 @@ export default function ShowDetail() {
   const { data: seasons, isLoading: seasonsLoading } = useQuery<ShowSeason[]>({
     queryKey: ["/api/shows", id, "seasons"],
     enabled: !!id,
+  })
+
+  const { data: specials, isLoading: specialsLoading } = useQuery<ShowSeason>({
+    queryKey: ["/api/shows", id, "specials"],
+    // Specials can run to hundreds of extras; fetch them only once opened.
+    enabled: !!id && activeSeason === 0,
   })
 
   const { data: watchProgress } = useQuery<
@@ -249,15 +256,14 @@ export default function ShowDetail() {
 
   const hasEpisodeAired = (airDate: string | null) => isEpisodeAired(airDate)
 
-  const getSeasonProgress = (seasonNumber: number) => {
-    const season = seasons?.find((s) => s.season_number === seasonNumber)
+  const getSeasonProgress = (season: ShowSeason | undefined) => {
     if (!season || !season.episodes)
       return { watched: 0, total: 0, percentage: 0 }
     const airedEpisodes = season.episodes.filter((ep) =>
       hasEpisodeAired(ep.air_date)
     )
     const watched = airedEpisodes.filter((ep) =>
-      isEpisodeWatched(seasonNumber, ep.episode_number)
+      isEpisodeWatched(season.season_number, ep.episode_number)
     ).length
     const total = airedEpisodes.length
     return {
@@ -324,7 +330,7 @@ export default function ShowDetail() {
     targetSeason: number,
     targetEpisode: number
   ): boolean => {
-    if (!seasons) return false
+    if (!seasons || targetSeason === 0) return false
     for (const season of seasons) {
       if (season.season_number < targetSeason) continue
       if (season.episodes) {
@@ -459,10 +465,13 @@ export default function ShowDetail() {
   const realSeasons = seasons?.filter((s) => s.season_number > 0) ?? []
   const effectiveActiveSeason =
     activeSeason ?? realSeasons[0]?.season_number ?? 1
-  const activeSeasonData = realSeasons.find(
-    (s) => s.season_number === effectiveActiveSeason
-  )
-  const activeSeasonProgress = getSeasonProgress(effectiveActiveSeason)
+  const viewingSpecials = effectiveActiveSeason === 0
+  const activeSeasonData = viewingSpecials
+    ? specials
+    : realSeasons.find((s) => s.season_number === effectiveActiveSeason)
+  const activeSeasonProgress = getSeasonProgress(activeSeasonData)
+  const episodesLoading = viewingSpecials ? specialsLoading : seasonsLoading
+  const seasonPillCount = realSeasons.length + (show.hasSpecials ? 1 : 0)
 
   return (
     <div>
@@ -658,7 +667,7 @@ export default function ShowDetail() {
           <div className="flex gap-2 flex-wrap justify-end max-w-[70%]">
             {seasonsLoading ? (
               <Skeleton className="h-8 w-48" />
-            ) : realSeasons.length > SEASON_PILL_LIMIT ? (
+            ) : seasonPillCount > SEASON_PILL_LIMIT ? (
               <select
                 value={effectiveActiveSeason}
                 onChange={(e) => setActiveSeason(Number(e.target.value))}
@@ -674,32 +683,56 @@ export default function ShowDetail() {
                     Season {season.season_number}
                   </option>
                 ))}
+                {show.hasSpecials && <option value={0}>Specials</option>}
               </select>
             ) : (
-              realSeasons.map((season) => {
-                const isActive = season.season_number === effectiveActiveSeason
-                return (
+              <>
+                {realSeasons.map((season) => {
+                  const isActive =
+                    season.season_number === effectiveActiveSeason
+                  return (
+                    <button
+                      key={season.season_number}
+                      onClick={() => setActiveSeason(season.season_number)}
+                      className="px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold border transition-colors"
+                      style={{
+                        background: isActive
+                          ? "hsl(var(--foreground))"
+                          : "transparent",
+                        color: isActive
+                          ? "hsl(var(--background))"
+                          : "hsl(var(--muted-foreground))",
+                        borderColor: isActive
+                          ? "hsl(var(--foreground))"
+                          : "hsl(var(--border))",
+                      }}
+                      data-testid={`button-season-${season.season_number}`}
+                    >
+                      Season {season.season_number}
+                    </button>
+                  )
+                })}
+                {/* Last and quieter than the seasons: specials sit outside
+                    the watch order and never count toward progress. */}
+                {show.hasSpecials && (
                   <button
-                    key={season.season_number}
-                    onClick={() => setActiveSeason(season.season_number)}
-                    className="px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold border transition-colors"
+                    onClick={() => setActiveSeason(0)}
+                    className="px-3.5 py-1.5 rounded-full text-[12.5px] font-semibold border border-dashed transition-colors"
                     style={{
-                      background: isActive
-                        ? "hsl(var(--foreground))"
+                      background: viewingSpecials
+                        ? "hsl(var(--muted))"
                         : "transparent",
-                      color: isActive
-                        ? "hsl(var(--background))"
-                        : "hsl(var(--muted-foreground))",
-                      borderColor: isActive
+                      color: viewingSpecials
                         ? "hsl(var(--foreground))"
-                        : "hsl(var(--border))",
+                        : "hsl(var(--muted-foreground))",
+                      borderColor: "hsl(var(--border))",
                     }}
-                    data-testid={`button-season-${season.season_number}`}
+                    data-testid="button-season-specials"
                   >
-                    Season {season.season_number}
+                    Specials
                   </button>
-                )
-              })
+                )}
+              </>
             )}
           </div>
         </div>
@@ -710,6 +743,7 @@ export default function ShowDetail() {
             <div className="font-mono text-[12px] text-muted-foreground">
               {activeSeasonProgress.watched}/{activeSeasonProgress.total}{" "}
               watched
+              {viewingSpecials && " · not counted toward progress"}
             </div>
             <Button
               variant="outline"
@@ -739,7 +773,7 @@ export default function ShowDetail() {
         )}
 
         {/* Episode 2-col grid */}
-        {seasonsLoading ? (
+        {episodesLoading ? (
           <div className="space-y-3">
             {[...Array(6)].map((_, i) => (
               <Skeleton key={i} className="h-14 w-full" />
@@ -753,6 +787,9 @@ export default function ShowDetail() {
                 episode.episode_number
               )
               const hasAired = hasEpisodeAired(episode.air_date)
+              const placement = viewingSpecials
+                ? specialPlacement(episode)
+                : null
               return (
                 <div
                   key={episode.id}
@@ -801,7 +838,10 @@ export default function ShowDetail() {
                       )}
                     </p>
                     <p className="font-mono text-[11.5px] text-muted-foreground mt-0.5">
-                      S{effectiveActiveSeason}·E{episode.episode_number}
+                      {viewingSpecials
+                        ? `Special ${episode.episode_number}`
+                        : `S${effectiveActiveSeason}·E${episode.episode_number}`}
+                      {placement && ` · ${placement}`}
                       {episode.air_date &&
                         ` · ${formatAirDate(episode.air_date)}`}
                       {episode.runtime && ` · ${episode.runtime}m`}
@@ -813,9 +853,11 @@ export default function ShowDetail() {
           </div>
         ) : (
           <p className="text-muted-foreground">
-            {activeSeasonData
-              ? "No episodes announced for this season yet."
-              : "No episode information available."}
+            {viewingSpecials
+              ? "No specials listed for this show."
+              : activeSeasonData
+                ? "No episodes announced for this season yet."
+                : "No episode information available."}
           </p>
         )}
       </div>

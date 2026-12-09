@@ -27,7 +27,7 @@ const TTL_SECONDS = {
 
 // Cached values are normalized, so the keyspace is versioned: bumping this
 // abandons entries written under an older shape. They expire on their own TTL.
-const CACHE_VERSION = "v1"
+const CACHE_VERSION = "v2"
 const key = (...parts: (string | number)[]) =>
   ["tvdb", CACHE_VERSION, ...parts].join(":")
 
@@ -88,6 +88,9 @@ interface TvdbEpisodeRecord {
   image?: string | null
   aired?: string | null
   runtime?: number | null
+  airsBeforeSeason?: number | null
+  airsBeforeEpisode?: number | null
+  airsAfterSeason?: number | null
 }
 
 interface TvdbSearchRecord {
@@ -223,6 +226,10 @@ function pickArtwork(artworks: TvdbArtwork[], type: number): string | null {
 }
 
 function toEpisode(record: TvdbEpisodeRecord): ProviderEpisode {
+  // TVDB sends 0 or nothing for "no placement"; season 0 itself is never a
+  // meaningful neighbour, and placement means nothing for regular episodes.
+  const placement = (n: number | null | undefined) =>
+    record.seasonNumber === 0 && n ? n : null
   return {
     seasonNumber: record.seasonNumber,
     episodeNumber: record.number,
@@ -231,6 +238,9 @@ function toEpisode(record: TvdbEpisodeRecord): ProviderEpisode {
     stillPath: artworkUrl(record.image),
     airDate: record.aired || null,
     runtime: record.runtime ?? null,
+    airsBeforeSeason: placement(record.airsBeforeSeason),
+    airsBeforeEpisode: placement(record.airsBeforeEpisode),
+    airsAfterSeason: placement(record.airsAfterSeason),
   }
 }
 
@@ -367,6 +377,12 @@ export async function findSeriesByImdbId(
 
 export const tvdbProvider: MetadataProvider = {
   name: "tvdb",
+
+  hasSpecials(raw) {
+    return defaultSeasons((raw ?? {}) as TvdbSeriesRecord).some(
+      (s) => s.number === 0
+    )
+  },
 
   async searchShows(query, page = 1, options = {}) {
     return cached<ProviderSearchResult>(

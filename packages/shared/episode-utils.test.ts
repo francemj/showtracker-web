@@ -1,6 +1,11 @@
 import { describe, it } from "node:test"
 import assert from "node:assert/strict"
-import { formatAirDate, isEpisodeAired, parseAirDate } from "./episode-utils"
+import {
+  formatAirDate,
+  isEpisodeAired,
+  parseAirDate,
+  specialPlacement,
+} from "./episode-utils"
 
 // The bug this module exists to prevent only appears west of UTC, so a run in
 // the runner's default zone would pass without testing anything. Node rereads
@@ -67,5 +72,34 @@ describe("formatAirDate", () => {
   it("formats a parseable date and returns null otherwise", () => {
     assert.ok(formatAirDate("2026-08-25")!.includes("2026"))
     assert.equal(formatAirDate(null), null)
+  })
+})
+
+describe("specialPlacement", () => {
+  it("places a special before an episode, before a season, or after one", () => {
+    assert.equal(
+      specialPlacement({ airs_before_season: 2, airs_before_episode: 4 }),
+      "Airs before S2 E4"
+    )
+    assert.equal(
+      specialPlacement({ airs_before_season: 3 }),
+      "Airs before Season 3"
+    )
+    assert.equal(
+      specialPlacement({ airs_after_season: 2 }),
+      "Airs after Season 2"
+    )
+  })
+
+  it("says nothing when the special isn't placed", () => {
+    assert.equal(specialPlacement({}), null)
+    assert.equal(
+      specialPlacement({
+        airs_before_season: null,
+        airs_before_episode: null,
+        airs_after_season: null,
+      }),
+      null
+    )
   })
 })

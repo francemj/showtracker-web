@@ -27,6 +27,7 @@ import {
 } from "../packages/shared/schema"
 import { provider } from "./lib/providers"
 import { upcomingEpisodes } from "./lib/upcoming"
+import { episodeKey, showProgress } from "./lib/progress"
 import {
   metadataFor,
   recordShows,
@@ -735,6 +736,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 eq(watchProgress.userId, req.userId!),
                 eq(watchProgress.watched, true),
                 inArray(watchProgress.showId, activeShowIds),
+                // Specials never count, here or in progress.
+                ne(watchProgress.seasonNumber, 0),
                 isNotNull(episodes.airDate),
                 lte(episodes.airDate, new Date().toISOString())
               )
@@ -1247,7 +1250,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const selectShow = async () =>
           (
             await db
-              .select(publicShowColumns)
+              .select({
+                ...publicShowColumns,
+                providerData: shows.providerData,
+              })
               .from(shows)
               .where(eq(shows.id, showId))
               .limit(1)
@@ -1277,7 +1283,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         // Drizzle already returns camelCase, so the row goes out as-is
         // rather than being copied field by field.
-        res.json({ ...show, userShow: userShow ?? null, ...progress })
+        const { providerData, ...publicShow } = show
+        res.json({
+          ...publicShow,
+          hasSpecials: provider.hasSpecials(providerData),
+          userShow: userShow ?? null,
+          ...progress,
+        })
       } catch (error) {
         console.error("Get show error:", error)
         res.status(500).json({ message: "Failed to get show" })
@@ -1354,6 +1366,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } catch (error) {
         console.error("Get seasons error:", error)
         res.status(500).json({ message: "Failed to get seasons" })
+      }
+    }
+  )
+
+  // Specials (season 0), apart from the regular seasons. A long-running show
+  // can list hundreds of extras, so the clients ask for these only when the
+  // Specials season is opened.
+  app.get(
+    "/api/shows/:id/specials",
+    authMiddleware,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const showId = await resolveShowId(req.params.id)
+        if (!showId) {
+          return res.status(404).json({ message: "Show not found" })
+        }
+
+        const specials = await (await metadataFor(showId)).getSeason(0)
+
+        // Watch writes check air dates against the episodes table.
+        cacheEpisodesInDatabase(showId, [specials]).catch((err) =>
+          console.error("Failed to cache specials:", err)
+        )
+
+        res.json(toSeasonPayload(showId, specials))
+      } catch (error) {
+        console.error("Get specials error:", error)
+        res.status(500).json({ message: "Failed to get specials" })
       }
     }
   )
@@ -1757,7 +1797,9 @@ async function batchShowProgress(
         name: episodes.name,
       })
       .from(episodes)
-      .where(inArray(episodes.showId, showIds))
+      .where(
+        and(inArray(episodes.showId, showIds), ne(episodes.seasonNumber, 0))
+      )
       .orderBy(
         asc(episodes.showId),
         asc(episodes.seasonNumber),
@@ -1769,7 +1811,9 @@ async function batchShowProgress(
   const watchedByShow: Record<string, Set<string>> = {}
   for (const row of watchProgressRows) {
     if (!watchedByShow[row.showId]) watchedByShow[row.showId] = new Set()
-    watchedByShow[row.showId].add(`${row.seasonNumber}-${row.episodeNumber}`)
+    watchedByShow[row.showId].add(
+      episodeKey(row.seasonNumber, row.episodeNumber)
+    )
   }
 
   // Group episodes by show (already ordered asc)
@@ -1780,63 +1824,13 @@ async function batchShowProgress(
     episodesByShow[ep.showId].push(ep)
   }
 
-  const now = new Date().toISOString()
-
   return rows.map((us) => {
     const show = us.show ?? showsById[us.showId] ?? {}
-    const watched = watchedByShow[us.showId] ?? new Set()
-
-    // showEpisodes, not episodes: that name is the imported table here.
-    const showEpisodes = episodesByShow[us.showId]
-    const airedKeys = showEpisodes
-      ? new Set(
-          showEpisodes
-            .filter(
-              (ep) => ep.seasonNumber !== 0 && ep.airDate && ep.airDate <= now
-            )
-            .map((ep) => `${ep.seasonNumber}-${ep.episodeNumber}`)
-        )
-      : null
-
-    // Fall back to the provider's unfiltered episode count if we don't have
-    // cached episodes yet, so we don't regress to "0/1" for such shows.
-    const watchedEpisodes = airedKeys
-      ? Array.from(watched).filter((key) => airedKeys.has(key)).length
-      : watched.size
-    const totalEpisodes = airedKeys
-      ? airedKeys.size || 1
-      : (show.numberOfEpisodes as number) || 1
-    const progress = (watchedEpisodes / totalEpisodes) * 100
-
-    let nextEpisode: {
-      season: number
-      episode: number
-      airDate: string | null
-      daysUntil: number | null
-      name: string | null
-    } | null = null
-
-    if (showEpisodes) {
-      for (const ep of showEpisodes) {
-        const key = `${ep.seasonNumber}-${ep.episodeNumber}`
-        if (!watched.has(key)) {
-          const airDate = ep.airDate ?? null
-          const daysUntil = airDate
-            ? Math.ceil((new Date(airDate).getTime() - Date.now()) / 86400000)
-            : null
-          nextEpisode = {
-            season: ep.seasonNumber,
-            episode: ep.episodeNumber,
-            airDate,
-            daysUntil,
-            name: ep.name ?? null,
-          }
-          break
-        }
-      }
-    }
-
-    return { watchedEpisodes, totalEpisodes, progress, nextEpisode }
+    return showProgress(
+      episodesByShow[us.showId],
+      watchedByShow[us.showId] ?? new Set(),
+      show.numberOfEpisodes as number | undefined
+    )
   })
 }
 
@@ -2252,7 +2246,8 @@ async function needsEpisodeRefresh(
     const [row] = await db
       .select({ count: sql<number>`count(*)::int` })
       .from(episodes)
-      .where(eq(episodes.showId, showId))
+      .where(and(eq(episodes.showId, showId), ne(episodes.seasonNumber, 0)))
+    // The provider's count leaves specials out, so this does too.
     return row.count !== show.numberOfEpisodes
   } catch {
     return true
@@ -2289,7 +2284,7 @@ async function readSeasonsFromCache(
         stillPath: episodes.stillPath,
       })
       .from(episodes)
-      .where(eq(episodes.showId, showId))
+      .where(and(eq(episodes.showId, showId), ne(episodes.seasonNumber, 0)))
       .orderBy(asc(episodes.seasonNumber), asc(episodes.episodeNumber))
   } catch {
     return null
@@ -2333,7 +2328,7 @@ async function ensureEpisodesCached(showId: string): Promise<void> {
   const [cachedCount] = await db
     .select({ value: sql<number>`count(*)::int` })
     .from(episodes)
-    .where(eq(episodes.showId, showId))
+    .where(and(eq(episodes.showId, showId), ne(episodes.seasonNumber, 0)))
   if (cachedCount.value > 0) return
 
   const selectSeasonCount = async () => {
@@ -2371,8 +2366,6 @@ async function cacheEpisodesInDatabase(
     const episodesToCache: (typeof episodes.$inferInsert)[] = []
 
     for (const season of seasons) {
-      if (season.seasonNumber === 0) continue
-
       for (const episode of season.episodes) {
         episodesToCache.push({
           showId,
@@ -2462,7 +2455,7 @@ async function updateInferredStatus(
       return null
     }
 
-    // Count watched episodes
+    // Count watched episodes. Specials never count toward completion.
     const [watched] = await db
       .select({ value: sql<number>`count(*)::int` })
       .from(watchProgress)
@@ -2470,7 +2463,8 @@ async function updateInferredStatus(
         and(
           eq(watchProgress.userId, userId),
           eq(watchProgress.showId, showId),
-          eq(watchProgress.watched, true)
+          eq(watchProgress.watched, true),
+          ne(watchProgress.seasonNumber, 0)
         )
       )
     const watchedCount = watched?.value ?? 0
@@ -2484,7 +2478,7 @@ async function updateInferredStatus(
         .where(
           and(
             eq(episodes.showId, showId),
-            ne(episodes.seasonNumber, 0), // Skip special seasons
+            ne(episodes.seasonNumber, 0),
             isNotNull(episodes.airDate),
             lte(episodes.airDate, now) // Only count aired episodes
           )

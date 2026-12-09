@@ -82,6 +82,9 @@ describe("toSeasonPayload", () => {
         stillPath: "/still.jpg",
         airDate: "2011-04-17",
         runtime: 62,
+        airsBeforeSeason: null,
+        airsBeforeEpisode: null,
+        airsAfterSeason: null,
       },
       {
         seasonNumber: 1,
@@ -91,6 +94,9 @@ describe("toSeasonPayload", () => {
         stillPath: null,
         airDate: null,
         runtime: null,
+        airsBeforeSeason: null,
+        airsBeforeEpisode: null,
+        airsAfterSeason: null,
       },
     ],
   }
