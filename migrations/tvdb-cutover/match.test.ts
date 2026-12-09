@@ -49,8 +49,12 @@ describe("matchEpisodes", () => {
           [1, 1],
           [1, 2],
         ],
-        [ep(1, 1, "2020-01-01"), ep(1, 2, "2020-01-08")],
-        [ep(1, 1, "2020-01-08"), ep(1, 2, "2020-01-15"), ep(0, 1, "2020-01-01")]
+        [ep(1, 1, "2020-01-01", "Pilot"), ep(1, 2, "2020-01-08", "Second")],
+        [
+          ep(1, 1, "2020-01-08", "Second"),
+          ep(1, 2, "2020-01-15", "Third"),
+          ep(0, 1, "2020-01-01"),
+        ]
       ),
       { "1:1": "0:1 air-date", "1:2": "1:1 air-date" }
     )
@@ -135,6 +139,79 @@ describe("matchEpisodes", () => {
   })
 })
 
+describe("matchEpisodes with real-catalogue quirks", () => {
+  it("trusts same numbers with the same title even when dates disagree", () => {
+    // Vikings 6B: one streaming date in TMDB, weekly dates in TVDB.
+    assert.deepEqual(
+      matched(
+        [[6, 19]],
+        [ep(6, 19, "2020-12-30", "The Lord Giveth...")],
+        [ep(6, 19, "2021-02-24", "The Lord Giveth\u2026")]
+      ),
+      { "6:19": "6:19 same" }
+    )
+  })
+
+  it("rejects same numbers when both the date and the title disagree", () => {
+    assert.deepEqual(
+      matched(
+        [[2, 1]],
+        [ep(2, 1, "2010-01-01", "Alpha")],
+        [ep(2, 1, "2012-06-06", "Omega")]
+      ),
+      {}
+    )
+  })
+
+  it("marks both halves watched when TVDB splits a double episode", () => {
+    // Friends: TMDB's one "Proposal" is TVDB's parts 1 and 2, and TVDB's
+    // extra episode earlier in the season shifts the numbers by one.
+    const result = matchEpisodes(
+      [{ season: 6, episode: 23, watched: true }],
+      [ep(6, 23, "2000-05-18", "The One with the Proposal")],
+      [
+        ep(6, 23, "2000-05-11", "The One with the Ring"),
+        ep(6, 24, "2000-05-18", "The One with the Proposal (1)"),
+        ep(6, 25, "2000-05-18", "The One with the Proposal (2)"),
+      ]
+    )
+    const m = result.get("6:23")!
+    assert.deepEqual(
+      [m.season, m.episode, m.also],
+      [6, 24, [{ season: 6, episode: 25 }]]
+    )
+  })
+
+  it("adds the second half to a finale whose numbers already agree", () => {
+    const result = matchEpisodes(
+      [{ season: 8, episode: 9, watched: true }],
+      [ep(8, 9, "2021-09-16", "The Last Day")],
+      [
+        ep(8, 9, "2021-09-16", "The Last Day (1)"),
+        ep(8, 10, "2021-09-16", "The Last Day (2)"),
+      ]
+    )
+    assert.deepEqual(result.get("8:9")?.also, [{ season: 8, episode: 10 }])
+  })
+
+  it("adds nothing when the day wasn't fully watched", () => {
+    const result = matchEpisodes(
+      [
+        { season: 1, episode: 1, watched: true },
+        { season: 1, episode: 2, watched: false },
+      ],
+      [ep(1, 1, "2020-01-01", "A"), ep(1, 2, "2020-01-01", "B")],
+      [
+        ep(1, 1, "2020-01-01", "A"),
+        ep(1, 2, "2020-01-01", "B"),
+        ep(1, 3, "2020-01-01", "C"),
+      ]
+    )
+    assert.equal(result.get("1:1")?.also, undefined)
+    assert.equal(result.get("1:2")?.also, undefined)
+  })
+})
+
 describe("renumber", () => {
   const row = (
     season: number,
@@ -177,5 +254,29 @@ describe("renumber", () => {
     assert.equal(out.length, 1)
     assert.equal(out[0].watched, true)
     assert.equal(out[0].watchedAt?.toISOString(), "2024-02-01T00:00:00.000Z")
+  })
+
+  it("writes a row for each half of a split episode", () => {
+    const out = renumber(
+      [row(6, 23)],
+      new Map([
+        [
+          "6:23",
+          {
+            season: 6,
+            episode: 24,
+            how: "air-date-order" as const,
+            also: [{ season: 6, episode: 25 }],
+          },
+        ],
+      ])
+    )
+    assert.deepEqual(
+      out.map((r) => [r.season, r.episode, r.watched]),
+      [
+        [6, 24, true],
+        [6, 25, true],
+      ]
+    )
   })
 })

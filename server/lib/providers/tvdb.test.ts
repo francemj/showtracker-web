@@ -141,6 +141,21 @@ describe("tvdbProvider.getShow", () => {
     assert.equal(show.backdropPath, "https://a/bg-high.jpg")
   })
 
+  it("drops the year TVDB adds to tell shows apart, but not other qualifiers", async () => {
+    for (const [stored, shown] of [
+      ["Taboo (2017)", "Taboo"],
+      ["House of Cards (US)", "House of Cards (US)"],
+      ["1983", "1983"],
+    ]) {
+      routes[`/series/9/extended?meta=translations`] = {
+        data: { id: 9, name: stored },
+      }
+      routes[`/series/9/episodes/default/eng?page=0`] = { data: {} }
+      const show = await tvdbProvider.getShow(9, { forceRefresh: true })
+      assert.equal(show.name, shown)
+    }
+  })
+
   it("maps identity, dates, genres and the IMDb id", async () => {
     serve()
     const show = await tvdbProvider.getShow(series.id)

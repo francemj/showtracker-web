@@ -39,7 +39,8 @@ interface PlannedShow {
   show: ProviderShow
   /** Regular seasons only, as the episodes table holds them. */
   episodes: ProviderEpisode[]
-  mapping: Record<string, [number, number]>
+  /** Our "season:episode" to TVDB's; after the first, halves of a split episode. */
+  mapping: Record<string, [number, number][]>
   unresolved: string[]
 }
 
@@ -173,9 +174,11 @@ async function plan(dir: string, overridesPath?: string) {
     const matches = matchEpisodes(progress, stored, targets.map(toEpisode))
     const mapping: PlannedShow["mapping"] = {}
     const counts: Partial<Record<How, number>> = {}
+    let splitHalves = 0
     matches.forEach((m, key) => {
-      mapping[key] = [m.season, m.episode]
+      mapping[key] = [m, ...(m.also ?? [])].map((t) => [t.season, t.episode])
       counts[m.how] = (counts[m.how] ?? 0) + 1
+      splitHalves += m.also?.length ?? 0
     })
     const unresolved = Array.from(
       new Set(progress.map((p) => keyOf(p.season, p.episode)))
@@ -199,8 +202,11 @@ async function plan(dir: string, overridesPath?: string) {
         .filter((p) => p.watched)
         .map((p) => {
           const m = matches.get(keyOf(p.season, p.episode))
-          return m ? keyOf(m.season, m.episode) : keyOf(p.season, p.episode)
+          return m
+            ? [m, ...(m.also ?? [])].map((t) => keyOf(t.season, t.episode))
+            : [keyOf(p.season, p.episode)]
         })
+        .flat()
     )
     const airedUnwatched = targets.filter(
       (e) =>
@@ -212,6 +218,7 @@ async function plan(dir: string, overridesPath?: string) {
     const moved = Object.entries(counts)
       .filter(([how]) => how !== "same")
       .map(([how, n]) => `${n} by ${how}`)
+    if (splitHalves) moved.push(`${splitHalves} split halves marked watched`)
     const flags = [
       found.by !== "imdb" ? `found by ${found.by}` : null,
       show.name !== row.name ? `TVDB calls it "${show.name}"` : null,
@@ -254,10 +261,10 @@ async function plan(dir: string, overridesPath?: string) {
 
   const progressTotals: Record<string, number> = {}
   for (const p of planned) {
-    for (const key of Object.keys(p.mapping)) {
-      const [s, e] = p.mapping[key]
+    for (const [key, [[s, e], ...halves]] of Object.entries(p.mapping)) {
       const how = keyOf(s, e) === key ? "kept" : "moved"
       progressTotals[how] = (progressTotals[how] ?? 0) + 1
+      progressTotals.halves = (progressTotals.halves ?? 0) + halves.length
     }
     progressTotals.unplaced =
       (progressTotals.unplaced ?? 0) + p.unresolved.length
@@ -279,6 +286,7 @@ async function plan(dir: string, overridesPath?: string) {
     `| Episodes with progress, same numbers | ${progressTotals.kept ?? 0} |`,
     `| Episodes with progress, renumbered | ${progressTotals.moved ?? 0} |`,
     `| Episodes with progress, unplaced | ${progressTotals.unplaced ?? 0} |`,
+    `| Split halves marked watched | ${progressTotals.halves ?? 0} |`,
     ``,
     unmatched.length
       ? `## Not found on TVDB\n\nAdd these to an overrides file as \`{ "<our id>": <tvdb id> }\` and plan again.\n\n${unmatched
@@ -349,9 +357,14 @@ async function apply(planPath: string) {
         .from(watchProgress)
         .where(eq(watchProgress.showId, p.showId))
       const matches = new Map(
-        Object.entries(p.mapping).map(([key, [season, episode]]) => [
+        Object.entries(p.mapping).map(([key, [[season, episode], ...also]]) => [
           key,
-          { season, episode, how: "same" as How },
+          {
+            season,
+            episode,
+            how: "same" as How,
+            also: also.map(([s, e]) => ({ season: s, episode: e })),
+          },
         ])
       )
       const next = renumber(

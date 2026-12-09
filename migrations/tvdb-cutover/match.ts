@@ -31,6 +31,11 @@ export interface Match {
   season: number
   episode: number
   how: How
+  /**
+   * Further TVDB episodes the same watch covers: TVDB splits two-part
+   * episodes that TMDB lists as one double-length entry.
+   */
+  also?: { season: number; episode: number }[]
 }
 
 export const keyOf = (season: number, episode: number) => `${season}:${episode}`
@@ -43,11 +48,15 @@ function closeDates(a: string, b: string): boolean {
 }
 
 const PLACEHOLDER = /^(episode \d+|tba|tbd)$/
+// Everything but letters and digits, in any script: "Giveth..." and
+// "Giveth…" are the same title.
+const NOT_WORD = new RegExp("[^\\p{L}\\p{N}]+", "gu")
 
 function title(name: string | null): string | null {
   const normalized = name
-    ?.toLowerCase()
-    .replace(/[^a-z0-9\u00c0-\uffff]+/g, " ")
+    ?.normalize("NFKC")
+    .toLowerCase()
+    .replace(NOT_WORD, " ")
     .trim()
   return normalized && !PLACEHOLDER.test(normalized) ? normalized : null
 }
@@ -57,12 +66,17 @@ function sameTitle(a: Episode, b: Episode): boolean {
   return ta !== null && ta === title(b.name)
 }
 
+/**
+ * Same numbers count as the same episode unless something contradicts it.
+ * Either agreeing is enough: streaming drops get one date in one catalogue and
+ * weekly dates in the other, while titles drift in punctuation and spelling.
+ */
 function confirms(stored: Episode, target: Episode): boolean {
+  if (sameTitle(stored, target)) return true
   if (stored.airDate && target.airDate) {
     return closeDates(stored.airDate, target.airDate)
   }
-  if (title(stored.name) && title(target.name)) return sameTitle(stored, target)
-  return true
+  return !(title(stored.name) && title(target.name))
 }
 
 function byNumber(a: Episode, b: Episode) {
@@ -78,7 +92,7 @@ function byNumber(a: Episode, b: Episode) {
  * @param targets TVDB's episodes for the show
  */
 export function matchEpisodes(
-  watched: { season: number; episode: number }[],
+  watched: { season: number; episode: number; watched?: boolean }[],
   stored: Episode[],
   targets: Episode[]
 ): Map<string, Match> {
@@ -106,7 +120,52 @@ export function matchEpisodes(
     if (found) matches.set(key, found)
   }
 
+  coverSplits(watched, stored, targets, matches)
   return matches
+}
+
+/**
+ * Where every episode we had on a day was watched, every regular TVDB episode
+ * on that day was too: TVDB lists the halves of a double-length episode
+ * separately. The extra halves hang off the day's last watched episode.
+ */
+function coverSplits(
+  watched: { season: number; episode: number; watched?: boolean }[],
+  stored: Episode[],
+  targets: Episode[],
+  matches: Map<string, Match>
+) {
+  const seen = new Set(
+    watched
+      .filter((w) => w.watched !== false)
+      .map((w) => keyOf(w.season, w.episode))
+  )
+  const targeted = new Set<string>()
+  matches.forEach((m) => targeted.add(keyOf(m.season, m.episode)))
+
+  const days = new Map<string, Episode[]>()
+  for (const e of stored) {
+    if (e.season > 0 && e.airDate) {
+      days.set(e.airDate, [...(days.get(e.airDate) ?? []), e])
+    }
+  }
+  days.forEach((ours, day) => {
+    if (!ours.every((e) => seen.has(keyOf(e.season, e.episode)))) return
+    const last = ours.sort(byNumber)[ours.length - 1]
+    const match = matches.get(keyOf(last.season, last.episode))
+    if (!match) return
+    const rest = targets
+      .filter(
+        (t) =>
+          t.season > 0 &&
+          t.airDate === day &&
+          !targeted.has(keyOf(t.season, t.episode))
+      )
+      .sort(byNumber)
+    if (!rest.length) return
+    match.also = [...(match.also ?? []), ...rest.map(pick)]
+    rest.forEach((t) => targeted.add(keyOf(t.season, t.episode)))
+  })
 }
 
 function byAirDate(
@@ -136,6 +195,9 @@ function byAirDate(
     )
     return { ...pick(theirs[position]), how: "air-date-order" }
   }
+  // One of ours, several of theirs: a double episode TVDB splits in two. It
+  // starts with the first part; coverSplits adds the others.
+  if (ours.length === 1) return { ...pick(theirs[0]), how: "air-date-order" }
   return null
 }
 
@@ -166,11 +228,16 @@ export function renumber(
   matches: Map<string, Match>
 ): ProgressRow[] {
   const merged = new Map<string, ProgressRow>()
-  for (const row of rows) {
+  const placed = rows.flatMap((row) => {
     const match = matches.get(keyOf(row.season, row.episode))
-    const next = match
-      ? { ...row, season: match.season, episode: match.episode }
-      : row
+    if (!match) return [row]
+    return [match, ...(match.also ?? [])].map((target) => ({
+      ...row,
+      season: target.season,
+      episode: target.episode,
+    }))
+  })
+  for (const next of placed) {
     const key = `${next.userId}:${keyOf(next.season, next.episode)}`
     const existing = merged.get(key)
     if (!existing) {

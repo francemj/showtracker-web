@@ -193,6 +193,15 @@ async function get<T>(path: string, retried = false): Promise<TvdbResponse<T>> {
   return response.json() as Promise<TvdbResponse<T>>
 }
 
+// TVDB tells same-named shows apart by appending the year ("Taboo (2017)").
+// The clients show the year beside the name already. Other qualifiers, like
+// "House of Cards (US)", say something the year doesn't, so they stay.
+const YEAR_SUFFIX = / \((19|20)\d{2}\)$/
+
+function displayName(name: string | null | undefined): string {
+  return (name ?? "").replace(YEAR_SUFFIX, "")
+}
+
 /** TVDB mostly sends complete URLs, but older records carry bare paths. */
 function artworkUrl(image: string | null | undefined): string | null {
   if (!image) return null
@@ -253,7 +262,7 @@ function toShow(
   return {
     providerId: series.id,
     imdbId: imdbIdOf(series.remoteIds),
-    name: name ?? "",
+    name: displayName(name),
     overview: overview ?? null,
     posterPath:
       pickArtwork(artworks, ARTWORK_POSTER) ?? artworkUrl(series.image),
@@ -273,7 +282,7 @@ function toSearchShow(record: TvdbSearchRecord): ProviderShow {
   return {
     providerId: Number(record.tvdb_id),
     imdbId: imdbIdOf(record.remote_ids),
-    name: record.translations?.[LANGUAGE] || record.name || "",
+    name: displayName(record.translations?.[LANGUAGE] || record.name),
     overview: record.overviews?.[LANGUAGE] || record.overview || null,
     posterPath: artworkUrl(record.image_url),
     backdropPath: null,
