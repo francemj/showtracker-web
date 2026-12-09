@@ -6,7 +6,11 @@ export const EFFECTIVE_DATE = "December 9, 2026"
 const CONTACT_EMAIL = "franceschinimatt+showtracker@gmail.com"
 
 export function ContactEmail() {
-  return <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+  return (
+    <a href={`mailto:${CONTACT_EMAIL}`} className="break-all">
+      {CONTACT_EMAIL}
+    </a>
+  )
 }
 
 export function LegalLinks({ className }: { className?: string }) {
