@@ -55,6 +55,11 @@ export function toSeasonPayload(
       still_path: episode.stillPath,
       air_date: episode.airDate ?? "",
       runtime: episode.runtime ?? 0,
+      ...(episode.seasonNumber === 0 && {
+        airs_before_season: episode.airsBeforeSeason,
+        airs_before_episode: episode.airsBeforeEpisode,
+        airs_after_season: episode.airsAfterSeason,
+      }),
     })),
   }
 }

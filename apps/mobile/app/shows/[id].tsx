@@ -26,6 +26,7 @@ import {
   formatAirDate,
   hasUnwatchedEpisodesBefore,
   buildEpisodesToMark,
+  specialPlacement,
 } from "@showtracker/shared"
 import {
   useAppTheme,
@@ -49,6 +50,8 @@ import {
 
 const BACKDROP_HEIGHT = 460
 const SHOW_DETAIL_VALIDATE_STATUS_THROTTLE_MS = 10 * 60 * 1000
+// Rows rendered before "Show more". Only long specials lists ever reach it.
+const EPISODE_PAGE_SIZE = 50
 
 function upsertEpisodeProgress(
   progress: EpisodeProgress[] | undefined,
@@ -91,6 +94,7 @@ export default function ShowDetailScreen() {
   const insets = useSafeAreaInsets()
   const qc = useQueryClient()
   const [selectedSeason, setSelectedSeason] = useState<number | null>(null)
+  const [visibleEpisodes, setVisibleEpisodes] = useState(EPISODE_PAGE_SIZE)
   const [statusMenuVisible, setStatusMenuVisible] = useState(false)
   const [moreMenuVisible, setMoreMenuVisible] = useState(false)
 
@@ -121,6 +125,12 @@ export default function ShowDetailScreen() {
   const { data: seasons } = useQuery<ShowSeason[]>({
     queryKey: ["/api/shows", id, "seasons"],
     enabled: !!id,
+  })
+
+  const { data: specials, isLoading: specialsLoading } = useQuery<ShowSeason>({
+    queryKey: ["/api/shows", id, "specials"],
+    // Specials can run to hundreds of extras; fetch them only once opened.
+    enabled: !!id && selectedSeason === 0,
   })
 
   const { data: progress } = useQuery<EpisodeProgress[]>({
@@ -427,9 +437,14 @@ export default function ShowDetailScreen() {
   )
 
   const regularSeasons = seasons?.filter((s) => s.season_number > 0) ?? []
-  const activeSeasonData = regularSeasons.find(
-    (s) => s.season_number === activeSeason
-  )
+  const viewingSpecials = activeSeason === 0
+  const activeSeasonData = viewingSpecials
+    ? specials
+    : regularSeasons.find((s) => s.season_number === activeSeason)
+  const selectSeason = (seasonNumber: number) => {
+    setSelectedSeason(seasonNumber)
+    setVisibleEpisodes(EPISODE_PAGE_SIZE)
+  }
 
   const progressPct =
     show.watchedEpisodes != null &&
@@ -731,7 +746,7 @@ export default function ShowDetailScreen() {
                         borderColor: isActive ? t.fg : t.border,
                       },
                     ]}
-                    onPress={() => setSelectedSeason(s.season_number)}
+                    onPress={() => selectSeason(s.season_number)}
                     activeOpacity={0.7}
                   >
                     <Text
@@ -745,16 +760,61 @@ export default function ShowDetailScreen() {
                   </TouchableOpacity>
                 )
               })}
+              {/* Last and quieter than the seasons: specials sit outside the
+                  watch order and never count toward progress. */}
+              {show.hasSpecials && (
+                <TouchableOpacity
+                  style={[
+                    styles.seasonPill,
+                    styles.specialsPill,
+                    {
+                      backgroundColor: viewingSpecials
+                        ? t.border
+                        : "transparent",
+                      borderColor: t.borderStrong,
+                    },
+                  ]}
+                  onPress={() => selectSeason(0)}
+                  activeOpacity={0.7}
+                >
+                  <Text
+                    style={[
+                      styles.seasonPillText,
+                      { color: viewingSpecials ? t.fg : t.fgMuted },
+                    ]}
+                  >
+                    Specials
+                  </Text>
+                </TouchableOpacity>
+              )}
             </ScrollView>
+
+            {viewingSpecials && specialsLoading && (
+              <ActivityIndicator style={styles.specialsLoading} />
+            )}
+            {viewingSpecials &&
+              !specialsLoading &&
+              !activeSeasonData?.episodes?.length && (
+                <Text style={[styles.specialsNote, { color: t.fgMuted }]}>
+                  No specials listed for this show.
+                </Text>
+              )}
 
             {/* Mark all row */}
             {activeSeasonData && (
               <View
                 style={[styles.markAllRow, { borderBottomColor: t.border }]}
               >
-                <Text style={[styles.markAllSeasonName, { color: t.fg }]}>
-                  {activeSeasonData.name ?? `Season ${activeSeason}`}
-                </Text>
+                <View>
+                  <Text style={[styles.markAllSeasonName, { color: t.fg }]}>
+                    {activeSeasonData.name ?? `Season ${activeSeason}`}
+                  </Text>
+                  {viewingSpecials && (
+                    <Text style={[styles.specialsNote, { color: t.fgFaint }]}>
+                      Not counted toward progress
+                    </Text>
+                  )}
+                </View>
                 <TouchableOpacity
                   accessibilityRole="button"
                   // The label alone is a ~50x17pt target, well under the 44pt
@@ -789,7 +849,7 @@ export default function ShowDetailScreen() {
             )}
 
             {/* Episode rows */}
-            {activeSeasonData?.episodes?.map((ep) => {
+            {activeSeasonData?.episodes?.slice(0, visibleEpisodes).map((ep) => {
               const watched = watchedSet.has(
                 `${ep.season_number}x${ep.episode_number}`
               )
@@ -802,7 +862,11 @@ export default function ShowDetailScreen() {
                   key={`${ep.season_number}x${ep.episode_number}`}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: watched, disabled: !hasAired }}
-                  accessibilityLabel={`S${ep.season_number} E${ep.episode_number}${
+                  accessibilityLabel={`${
+                    viewingSpecials
+                      ? `Special ${ep.episode_number}`
+                      : `S${ep.season_number} E${ep.episode_number}`
+                  }${
                     ep.name ? `, ${ep.name}` : ""
                   }${hasAired ? "" : ", not aired yet"}`}
                   style={[
@@ -864,7 +928,9 @@ export default function ShowDetailScreen() {
                       {ep.name}
                     </Text>
                     <Text style={[styles.episodeMeta, { color: t.fgFaint }]}>
-                      S{ep.season_number} · E{ep.episode_number}
+                      {viewingSpecials
+                        ? `Special ${ep.episode_number}`
+                        : `S${ep.season_number} · E${ep.episode_number}`}
                       {ep.air_date
                         ? `  ·  ${formatAirDate(ep.air_date, {
                             year: "numeric",
@@ -873,6 +939,14 @@ export default function ShowDetailScreen() {
                           })}`
                         : ""}
                     </Text>
+                    {viewingSpecials && specialPlacement(ep) && (
+                      <Text
+                        style={[styles.episodeMeta, { color: t.fgMuted }]}
+                        numberOfLines={1}
+                      >
+                        {specialPlacement(ep)}
+                      </Text>
+                    )}
                   </View>
                   {!hasAired && (
                     <View
@@ -891,6 +965,17 @@ export default function ShowDetailScreen() {
                 </TouchableOpacity>
               )
             })}
+            {(activeSeasonData?.episodes?.length ?? 0) > visibleEpisodes && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={styles.showMore}
+                onPress={() => setVisibleEpisodes((n) => n + EPISODE_PAGE_SIZE)}
+              >
+                <Text style={[styles.markAllText, { color: t.accent }]}>
+                  Show more
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>
         )}
         <TouchableOpacity
@@ -1235,6 +1320,21 @@ const styles = StyleSheet.create({
   seasonPillText: {
     fontFamily: SANS_600,
     fontSize: 12,
+  },
+  specialsPill: {
+    borderStyle: "dashed",
+  },
+  specialsLoading: {
+    paddingVertical: 24,
+  },
+  specialsNote: {
+    fontFamily: SANS,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  showMore: {
+    alignItems: "center",
+    paddingVertical: 16,
   },
   markAllRow: {
     flexDirection: "row",
