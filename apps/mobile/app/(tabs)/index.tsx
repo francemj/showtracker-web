@@ -23,8 +23,14 @@ import type {
   ShowWithProgress,
   ShowStats,
   PaginatedShowsResponse,
+  UpcomingEpisode,
 } from "@showtracker/shared"
-import { imageUrl } from "@showtracker/shared"
+import {
+  airingThisWeek,
+  describeShowDay,
+  formatAirDate,
+  imageUrl,
+} from "@showtracker/shared"
 import {
   useAppTheme,
   STATUS_COLORS,
@@ -195,6 +201,84 @@ function StatsRow({ stats }: { stats: ShowStats }) {
           <Text style={[styles.statLabel, { color: t.fgMuted }]}>{s.l}</Text>
         </View>
       ))}
+    </View>
+  )
+}
+
+function ThisWeekSection({
+  upcoming,
+  isLoading,
+}: {
+  upcoming: UpcomingEpisode[] | undefined
+  isLoading: boolean
+}) {
+  const t = useAppTheme()
+  const router = useRouter()
+  const days = upcoming ? airingThisWeek(upcoming, new Date()) : []
+
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionHeader}>
+        <Text style={[styles.sectionTitle, { color: t.fg }]}>This week</Text>
+      </View>
+      {isLoading ? (
+        <ActivityIndicator style={{ marginLeft: 22 }} color={t.fgMuted} />
+      ) : days.length === 0 ? (
+        <Text style={[styles.emptyText, { color: t.fgFaint }]}>
+          Nothing airing this week from the shows you follow
+        </Text>
+      ) : (
+        days.map((day) => (
+          <View key={day.airDate} style={styles.weekDay}>
+            <Text style={[styles.weekDayLabel, { color: t.fgMuted }]}>
+              {day.relativeLabel ??
+                formatAirDate(day.airDate, {
+                  weekday: "long",
+                  month: "short",
+                  day: "numeric",
+                })}
+            </Text>
+            {day.shows.map((show) => {
+              const poster = imageUrl(show.posterPath, "w185")
+              return (
+                <TouchableOpacity
+                  key={show.showId}
+                  style={styles.weekRow}
+                  onPress={() => router.push(`/shows/${show.showId}`)}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${show.showName}, ${describeShowDay(show)}`}
+                >
+                  {poster ? (
+                    <Image source={{ uri: poster }} style={styles.weekPoster} />
+                  ) : (
+                    <View
+                      style={[
+                        styles.weekPoster,
+                        { backgroundColor: t.surfaceAlt },
+                      ]}
+                    />
+                  )}
+                  <View style={styles.weekText}>
+                    <Text
+                      style={[styles.weekTitle, { color: t.fg }]}
+                      numberOfLines={1}
+                    >
+                      {show.showName}
+                    </Text>
+                    <Text
+                      style={[styles.weekMeta, { color: t.fgMuted }]}
+                      numberOfLines={1}
+                    >
+                      {describeShowDay(show)}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              )
+            })}
+          </View>
+        ))
+      )}
     </View>
   )
 }
@@ -371,9 +455,18 @@ export default function DashboardScreen() {
     queryKey: [`/api/shows/caught-up?page=1&limit=${DASHBOARD_LIMIT}`],
   })
 
+  const {
+    data: upcoming,
+    isLoading: upcomingLoading,
+    refetch: refetchUpcoming,
+  } = useQuery<UpcomingEpisode[]>({
+    queryKey: ["/api/user/upcoming-episodes"],
+  })
+
   const onRefresh = async () => {
     setRefreshing(true)
     await Promise.all([
+      refetchUpcoming(),
       refetchStats(),
       refetchWatching(),
       refetchWantToWatch(),
@@ -438,6 +531,8 @@ export default function DashboardScreen() {
       )}
 
       {stats && <StatsRow stats={stats} />}
+
+      <ThisWeekSection upcoming={upcoming} isLoading={upcomingLoading} />
 
       <CarouselSection
         title="Watching"
@@ -628,6 +723,41 @@ const styles = StyleSheet.create({
     fontFamily: SANS,
     fontSize: 13,
     paddingHorizontal: 22,
+  },
+  weekDay: {
+    paddingHorizontal: 22,
+    marginBottom: 14,
+  },
+  weekDayLabel: {
+    fontFamily: MONO_500,
+    fontSize: 10.5,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    marginBottom: 8,
+  },
+  weekRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 5,
+  },
+  weekPoster: {
+    width: 40,
+    height: 60,
+    borderRadius: 6,
+  },
+  weekText: {
+    flex: 1,
+  },
+  weekTitle: {
+    fontFamily: SANS_600,
+    fontSize: 15,
+    letterSpacing: -0.1,
+  },
+  weekMeta: {
+    fontFamily: MONO,
+    fontSize: 11.5,
+    marginTop: 3,
   },
   carousel: {
     paddingHorizontal: 22,

@@ -2,7 +2,7 @@ import "../env-config"
 
 import { after, before, describe, it } from "node:test"
 import assert from "node:assert/strict"
-import { inArray } from "drizzle-orm"
+import { and, eq, inArray } from "drizzle-orm"
 
 import { db } from "./db"
 import { episodes, shows, userShows, users } from "../../packages/shared/schema"
@@ -21,7 +21,12 @@ const showIds: Record<string, string> = {}
 async function addShow(key: string, providerId: number) {
   const [row] = await db
     .insert(shows)
-    .values({ provider: "tmdb", providerId, name: key })
+    .values({
+      provider: "tmdb",
+      providerId,
+      name: key,
+      posterPath: `/${key}.jpg`,
+    })
     .returning({ id: shows.id })
   showIds[key] = row.id
 }
@@ -121,6 +126,28 @@ describe("upcomingEpisodes", () => {
     assert.deepEqual(
       found.map((e) => e.showName),
       ["notFollowed"]
+    )
+  })
+
+  it("carries each show's poster and reminders setting", async () => {
+    await db
+      .update(userShows)
+      .set({ reminders: false })
+      .where(
+        and(
+          eq(userShows.userId, userId),
+          eq(userShows.showId, showIds.caughtUp)
+        )
+      )
+    const found = await upcomingEpisodes(userId, "2026-12-07", "2026-12-23")
+
+    assert.deepEqual(
+      found.map((e) => [e.showName, e.posterPath, e.reminders]),
+      [
+        ["watching", "/watching.jpg", true],
+        ["caughtUp", "/caughtUp.jpg", false],
+        ["caughtUp", "/caughtUp.jpg", false],
+      ]
     )
   })
 })

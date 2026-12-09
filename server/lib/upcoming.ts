@@ -26,10 +26,12 @@ export async function upcomingEpisodes(
     .select({
       showId: shows.id,
       showName: shows.name,
+      posterPath: shows.posterPath,
       season: episodes.seasonNumber,
       episode: episodes.episodeNumber,
       name: episodes.name,
       airDate: episodes.airDate,
+      reminders: userShows.reminders,
     })
     .from(userShows)
     .innerJoin(shows, eq(shows.id, userShows.showId))

@@ -989,6 +989,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   )
 
+  // Turn episode reminders on or off for one show in the user's library.
+  app.patch(
+    "/api/user/shows/:showId/reminders",
+    authMiddleware,
+    async (req: AuthRequest, res: Response) => {
+      try {
+        const { enabled } = req.body ?? {}
+        if (typeof enabled !== "boolean") {
+          return res
+            .status(400)
+            .json({ message: "enabled must be true or false" })
+        }
+        const showId = await resolveShowId(req.params.showId)
+        if (!showId) {
+          return res.status(404).json({ message: "Show not found" })
+        }
+
+        const [updated] = await db
+          .update(userShows)
+          .set({ reminders: enabled })
+          .where(
+            and(eq(userShows.userId, req.userId!), eq(userShows.showId, showId))
+          )
+          .returning()
+        if (!updated) {
+          return res.status(404).json({ message: "Show not in your library" })
+        }
+
+        res.json(updated)
+      } catch (error) {
+        console.error("Update reminders error:", error)
+        res.status(500).json({ message: "Failed to update reminders" })
+      }
+    }
+  )
+
   // Resume a stopped show. Stopping is the only manual status change in the
   // product; every other status is inferred, so resume recomputes rather than
   // letting the client name a destination.

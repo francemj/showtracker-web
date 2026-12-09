@@ -84,6 +84,9 @@ export const userShows = pgTable("user_shows", {
   status: text("status").notNull(), // "want_to_watch", "watching", "caught_up", "completed", "stopped"
   rating: integer("rating"), // 1-10
   notes: text("notes"),
+  // Episode reminders for this show. On by default; muting a show keeps it in
+  // "this week" and only stops its notifications.
+  reminders: boolean("reminders").default(true).notNull(),
   addedAt: timestamp("added_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 })
