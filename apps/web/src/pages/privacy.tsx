@@ -63,6 +63,18 @@ export default function Privacy() {
           sends the search text to TheTVDB to find matches. The search is not
           linked to your account when it is sent or cached.
         </li>
+        <li>
+          <strong>Imports from Trakt or TV Time.</strong> If you import your
+          history, your browser reads the export file on your device; the file
+          itself is never uploaded. Your browser sends our server only the shows
+          in it (their names, years and any TheTVDB or IMDb ids) and the
+          episodes you watched, with when you watched them. We use that to find
+          the shows on TheTVDB and add them to your library, and don't keep it:
+          once a batch is processed, all that remains is the library entries it
+          created, the same as if you had added them yourself. Import doesn't
+          use a Trakt or TV Time sign-in, so we hold no password or access token
+          for either service.
+        </li>
       </ul>
 
       <h3>Information created when you use Showtracker</h3>
@@ -187,8 +199,9 @@ export default function Privacy() {
       <ul>
         <li>
           <strong>TheTVDB</strong> supplies show information. Our server calls
-          its API, and your device loads posters and artwork from its image
-          servers.
+          its API, including to look up the shows in an import by name, year or
+          id, without anything that identifies you, and your device loads
+          posters and artwork from its image servers.
         </li>
         <li>
           <strong>Google Fonts</strong> serves the website's fonts.

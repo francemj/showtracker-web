@@ -1,0 +1,14 @@
+[
+  {
+    "rank": 1,
+    "id": 70000002,
+    "listed_at": "2025-03-01T10:00:00.000Z",
+    "notes": null,
+    "type": "show",
+    "show": {
+      "title": "A Listed Show",
+      "year": 2018,
+      "ids": { "trakt": 9003, "slug": "a-listed-show", "tvdb": 300003, "imdb": null, "tmdb": 600003, "tvrage": null }
+    }
+  }
+]

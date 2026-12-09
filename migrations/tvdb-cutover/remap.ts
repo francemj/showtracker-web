@@ -14,7 +14,7 @@ import { join } from "node:path"
 import { and, eq, inArray, sql } from "drizzle-orm"
 
 import { db } from "../../server/lib/db"
-import { columnsFrom } from "../../server/lib/catalog"
+import { columnsFrom, findProviderId } from "../../server/lib/catalog"
 import {
   episodes,
   shows,
@@ -25,11 +25,14 @@ import type {
   ProviderEpisode,
   ProviderShow,
 } from "../../server/lib/providers/types"
+import { tvdbProvider } from "../../server/lib/providers/tvdb"
 import {
-  findSeriesByImdbId,
-  tvdbProvider,
-} from "../../server/lib/providers/tvdb"
-import { keyOf, matchEpisodes, renumber, type Episode, type How } from "./match"
+  keyOf,
+  matchEpisodes,
+  renumber,
+  type Episode,
+  type How,
+} from "../../server/lib/episode-match"
 
 interface PlannedShow {
   showId: string
@@ -67,24 +70,6 @@ async function allEpisodes(tvdbId: number): Promise<ProviderEpisode[]> {
     )
   )
   return seasons.flatMap((s) => s.episodes)
-}
-
-async function findTvdbId(row: {
-  imdbId: string | null
-  name: string
-  firstAirDate: string | null
-}): Promise<{ id: number; by: "imdb" | "name-and-year" } | null> {
-  if (row.imdbId) {
-    const id = await findSeriesByImdbId(row.imdbId)
-    if (id) return { id, by: "imdb" }
-  }
-  const year = row.firstAirDate?.slice(0, 4)
-  if (!year) return null
-  const { results } = await tvdbProvider.searchShows(row.name)
-  const sameYear = results.filter((r) => r.firstAirDate?.startsWith(year))
-  return sameYear.length === 1
-    ? { id: sameYear[0].providerId, by: "name-and-year" }
-    : null
 }
 
 async function inBatches<T, R>(
@@ -135,7 +120,11 @@ async function plan(dir: string, overridesPath?: string) {
   await inBatches(tracked, 4, async (row) => {
     const found = overrides[row.id]
       ? { id: overrides[row.id], by: "override" as const }
-      : await findTvdbId(row)
+      : await findProviderId({
+          imdbId: row.imdbId,
+          name: row.name,
+          year: Number(row.firstAirDate?.slice(0, 4)) || null,
+        })
     if (!found) {
       unmatched.push({
         showId: row.id,

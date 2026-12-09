@@ -75,6 +75,32 @@ export async function recordShows(
 }
 
 /**
+ * Finds a show from another catalogue in the provider's, for shows that come
+ * without the provider's own id: by IMDb id, the one id every catalogue
+ * shares, and failing that by name and first-air year, but only when exactly
+ * one search result started airing that year. A wrong match would put someone
+ * else's show in a library, so a doubtful one is left unmatched.
+ */
+export async function findProviderId(show: {
+  imdbId: string | null
+  name: string
+  year: number | null
+}): Promise<{ id: number; by: "imdb" | "name-and-year" } | null> {
+  if (show.imdbId) {
+    const id = await provider.findByImdbId(show.imdbId)
+    if (id) return { id, by: "imdb" }
+  }
+  if (!show.year || !show.name) return null
+  const { results } = await provider.searchShows(show.name)
+  const sameYear = results.filter((r) =>
+    r.firstAirDate?.startsWith(String(show.year))
+  )
+  return sameYear.length === 1
+    ? { id: sameYear[0].providerId, by: "name-and-year" }
+    : null
+}
+
+/**
  * Turns a show id from a request into one of ours, or null when there is no
  * such show.
  */

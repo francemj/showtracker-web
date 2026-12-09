@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Alert,
   Image,
+  Linking,
   Platform,
   ScrollView,
 } from "react-native"
@@ -20,7 +21,7 @@ import {
   hasNotificationPermission,
 } from "../lib/notifications"
 import { startReminderRefresh } from "../lib/reminderRefresh"
-import { LegalLinks } from "../components/LegalLinks"
+import { LegalLinks, SITE } from "../components/LegalLinks"
 import {
   useAppTheme,
   STATUS_COLORS,
@@ -234,6 +235,21 @@ export default function ProfileScreen() {
             </Text>
           </TouchableOpacity>
         )}
+
+        {/* Reading an export file is a web job; the app sends you there. */}
+        <TouchableOpacity
+          style={[styles.notifyBtn, { borderColor: t.border }]}
+          onPress={() => Linking.openURL(`${SITE}/import`)}
+          accessibilityRole="link"
+          activeOpacity={0.85}
+        >
+          <Text style={[styles.notifyBtnText, { color: t.fg }]}>
+            Import from Trakt or TV Time
+          </Text>
+          <Text style={[styles.notifyBtnHint, { color: t.fgMuted }]}>
+            Opens the website, where you can upload your export.
+          </Text>
+        </TouchableOpacity>
 
         <TouchableOpacity
           style={[styles.signOutBtn, { borderColor: t.border }]}

@@ -10,11 +10,10 @@ process.env.UPSTASH_REDIS_REST_URL ??= "https://redis.invalid"
 process.env.UPSTASH_REDIS_REST_TOKEN ??= "test-token"
 
 let tvdbProvider: MetadataProvider
-let findSeriesByImdbId: (imdbId: string) => Promise<number | null>
 
 before(async () => {
   // Imported here, not at the top, so the environment above is set first.
-  ;({ tvdbProvider, findSeriesByImdbId } = await import("./tvdb"))
+  ;({ tvdbProvider } = await import("./tvdb"))
 })
 
 const TVDB = "https://api4.thetvdb.com/v4"
@@ -378,17 +377,17 @@ describe("tvdbProvider.searchShows", () => {
   })
 })
 
-describe("findSeriesByImdbId", () => {
+describe("findByImdbId", () => {
   it("returns the series among the entities sharing the id", async () => {
     routes["/search/remoteid/tt0944947"] = {
       data: [{ episode: { id: 3 } }, { series: { id: 121361 } }],
     }
-    assert.equal(await findSeriesByImdbId("tt0944947"), 121361)
+    assert.equal(await tvdbProvider.findByImdbId("tt0944947"), 121361)
   })
 
   it("returns null when TVDB doesn't know the id", async () => {
     routes["/search/remoteid/tt0000000"] = { data: [] }
-    assert.equal(await findSeriesByImdbId("tt0000000"), null)
+    assert.equal(await tvdbProvider.findByImdbId("tt0000000"), null)
   })
 })
 

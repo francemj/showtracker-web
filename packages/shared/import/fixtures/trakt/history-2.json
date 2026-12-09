@@ -1,0 +1,53 @@
+[
+  {
+    "id": 8000000002,
+    "watched_at": "2022-06-01T19:00:00.000Z",
+    "action": "scrobble",
+    "type": "episode",
+    "episode": {
+      "season": 1,
+      "number": 1,
+      "title": "First Light",
+      "ids": { "trakt": 800001, "tvdb": null, "imdb": null, "tmdb": 700001, "tvrage": null }
+    },
+    "show": {
+      "title": "Harbour Lights",
+      "year": 2019,
+      "ids": { "trakt": 9001, "slug": "harbour-lights", "tvdb": null, "imdb": "tt7654321", "tmdb": 600001, "tvrage": null }
+    }
+  },
+  {
+    "id": 8000000001,
+    "watched_at": "2022-05-20T19:00:00.000Z",
+    "action": "watch",
+    "type": "episode",
+    "episode": {
+      "season": 2,
+      "number": 3,
+      "title": "The Quiet Part",
+      "ids": { "trakt": 800002, "tvdb": null, "imdb": null, "tmdb": 700002, "tvrage": null }
+    },
+    "show": {
+      "title": "Northbound",
+      "year": 2021,
+      "ids": { "trakt": 9002, "slug": "northbound", "tvdb": null, "imdb": null, "tmdb": 600002, "tvrage": null }
+    }
+  },
+  {
+    "id": 8000000000,
+    "watched_at": "2021-02-14T21:00:00.000Z",
+    "action": "watch",
+    "type": "episode",
+    "episode": {
+      "season": 2,
+      "number": 1,
+      "title": "The Dundies",
+      "ids": { "trakt": 2001, "tvdb": 300001, "imdb": null, "tmdb": 3001, "tvrage": null }
+    },
+    "show": {
+      "title": "The Office",
+      "year": 2005,
+      "ids": { "trakt": 1, "slug": "the-office", "tvdb": 73244, "imdb": "tt0386676", "tmdb": 2316, "tvrage": null }
+    }
+  }
+]

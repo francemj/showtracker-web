@@ -4,7 +4,7 @@ import { useAppTheme, SANS, SANS_600 } from "../lib/theme"
 
 // The web pages are the single source of truth for both documents, and the
 // same URLs the app store listings point at.
-const SITE = "https://tracker.mfranceschini.dev"
+export const SITE = "https://tracker.mfranceschini.dev"
 export const PRIVACY_URL = `${SITE}/privacy`
 export const TERMS_URL = `${SITE}/terms`
 

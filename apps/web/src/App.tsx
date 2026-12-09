@@ -23,6 +23,7 @@ import Completed from "@/pages/completed"
 import Stopped from "@/pages/stopped"
 import ShowDetail from "@/pages/show-detail"
 import Profile from "@/pages/profile"
+import Import from "@/pages/import"
 import NotFound from "@/pages/not-found"
 
 function Router() {
@@ -37,6 +38,7 @@ function Router() {
       <Route path="/stopped" component={Stopped} />
       <Route path="/show/:id" component={ShowDetail} />
       <Route path="/profile" component={Profile} />
+      <Route path="/import" component={Import} />
       <Route component={NotFound} />
     </Switch>
   )
@@ -51,6 +53,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/completed": "Completed",
   "/stopped": "Stopped",
   "/profile": "Profile",
+  "/import": "Import",
   "/privacy": "Privacy Policy",
   "/terms": "Terms of Service",
 }

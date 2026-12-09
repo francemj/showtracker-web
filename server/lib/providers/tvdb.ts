@@ -1,12 +1,13 @@
 import { redis } from "../redis"
 import { cached } from "./cache"
-import type {
-  MetadataProvider,
-  ProviderEpisode,
-  ProviderFetchOptions,
-  ProviderSearchResult,
-  ProviderSeason,
-  ProviderShow,
+import {
+  ProviderError,
+  type MetadataProvider,
+  type ProviderEpisode,
+  type ProviderFetchOptions,
+  type ProviderSearchResult,
+  type ProviderSeason,
+  type ProviderShow,
 } from "./types"
 
 const TVDB_API_KEY = process.env.TVDB_API_KEY
@@ -191,7 +192,10 @@ async function get<T>(path: string, retried = false): Promise<TvdbResponse<T>> {
     return get<T>(path, true)
   }
   if (!response.ok) {
-    throw new Error(`TVDB request failed (${response.status}): ${path}`)
+    throw new ProviderError(
+      `TVDB request failed (${response.status}): ${path}`,
+      response.status
+    )
   }
   return response.json() as Promise<TvdbResponse<T>>
 }
@@ -362,19 +366,6 @@ function episodesFor(providerId: number, options: ProviderFetchOptions) {
   )
 }
 
-/**
- * Finds the TVDB series for an IMDb id. Used to move shows over from another
- * catalogue; null when TVDB doesn't know the id.
- */
-export async function findSeriesByImdbId(
-  imdbId: string
-): Promise<number | null> {
-  const { data } = await get<{ series?: { id: number } }[]>(
-    `/search/remoteid/${encodeURIComponent(imdbId)}`
-  )
-  return data?.find((match) => match.series)?.series?.id ?? null
-}
-
 export const tvdbProvider: MetadataProvider = {
   name: "tvdb",
 
@@ -408,6 +399,23 @@ export const tvdbProvider: MetadataProvider = {
       },
       options
     )
+  },
+
+  // Wrapped in an object so a miss is cached too: `cached` reads a bare null
+  // as "not cached", and an import retried for the same unknown ids would
+  // otherwise ask TVDB again every time.
+  async findByImdbId(imdbId) {
+    const { id } = await cached(
+      key("imdb", imdbId),
+      TTL_SECONDS.details,
+      async () => {
+        const { data } = await get<{ series?: { id: number } }[]>(
+          `/search/remoteid/${encodeURIComponent(imdbId)}`
+        )
+        return { id: data?.find((match) => match.series)?.series?.id ?? null }
+      }
+    )
+    return id
   },
 
   async getShow(providerId, options = {}) {
