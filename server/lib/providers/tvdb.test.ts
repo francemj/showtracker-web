@@ -226,6 +226,31 @@ describe("tvdbProvider.getShow", () => {
   })
 })
 
+describe("tvdbProvider.hasSpecials", () => {
+  it("reads a specials season from the default order only", () => {
+    assert.equal(tvdbProvider.hasSpecials(series), true)
+    assert.equal(
+      tvdbProvider.hasSpecials({
+        ...series,
+        seasons: series.seasons.filter((s) => s.number !== 0),
+      }),
+      false
+    )
+    assert.equal(
+      tvdbProvider.hasSpecials({
+        defaultSeasonType: 1,
+        seasons: [{ number: 0, type: { id: 2, type: "dvd" } }],
+      }),
+      false
+    )
+  })
+
+  it("is false for a show with nothing stored yet", () => {
+    assert.equal(tvdbProvider.hasSpecials(null), false)
+    assert.equal(tvdbProvider.hasSpecials({}), false)
+  })
+})
+
 describe("tvdbProvider.getSeason", () => {
   it("cuts one season out of the episode list, in episode order", async () => {
     serve([
@@ -255,7 +280,34 @@ describe("tvdbProvider.getSeason", () => {
       stillPath: "https://artworks.thetvdb.com/banners/episodes/1.jpg",
       airDate: "2011-04-01",
       runtime: 60,
+      airsBeforeSeason: null,
+      airsBeforeEpisode: null,
+      airsAfterSeason: null,
     })
+  })
+
+  it("places specials among the regular episodes, and only specials", async () => {
+    serve([
+      [
+        episode(0, 1, { airsBeforeSeason: 2, airsBeforeEpisode: 1 }),
+        episode(0, 2, { airsAfterSeason: 1, airsBeforeSeason: 0 }),
+        episode(0, 3),
+        episode(1, 1, { airsBeforeSeason: 2 }),
+      ],
+    ])
+    const [first, second, third] = (await tvdbProvider.getSeason(series.id, 0))
+      .episodes
+    assert.deepEqual(
+      [first.airsBeforeSeason, first.airsBeforeEpisode, first.airsAfterSeason],
+      [2, 1, null]
+    )
+    assert.deepEqual(
+      [second.airsBeforeSeason, second.airsAfterSeason],
+      [null, 1]
+    )
+    assert.equal(third.airsAfterSeason, null)
+    const [regular] = (await tvdbProvider.getSeason(series.id, 1)).episodes
+    assert.equal(regular.airsBeforeSeason, null)
   })
 
   it("names seasons from the default order, not the DVD order", async () => {

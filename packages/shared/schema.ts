@@ -218,6 +218,8 @@ export type ShowWithProgress = PublicShow & {
   totalEpisodes?: number
   progress?: number
   nextEpisode?: NextEpisode
+  /** Set by the show endpoint; specials load separately, on demand. */
+  hasSpecials?: boolean
 }
 
 export type ShowSearchResult = {
@@ -262,4 +264,12 @@ export type SeasonEpisode = {
   still_path: string | null
   air_date: string
   runtime: number
+  /**
+   * Specials only, and only when the provider places them: the special airs
+   * before S{airs_before_season}·E{airs_before_episode}, or after the whole of
+   * airs_after_season.
+   */
+  airs_before_season?: number | null
+  airs_before_episode?: number | null
+  airs_after_season?: number | null
 }

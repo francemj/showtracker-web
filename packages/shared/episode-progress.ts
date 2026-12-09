@@ -12,14 +12,19 @@ export function isEpisodeWatched(
   )
 }
 
+// Specials (season 0) sit outside watch order: marking one never cascades to
+// other episodes, and marking a regular episode never sweeps in specials.
+const isSpecials = (seasonNumber: number) => seasonNumber === 0
+
 export function hasUnwatchedEpisodesBefore(
   seasons: ShowSeason[] | undefined,
   progress: EpisodeProgress[] | undefined,
   targetSeason: number,
   targetEpisode: number
 ): boolean {
-  if (!seasons) return false
+  if (!seasons || isSpecials(targetSeason)) return false
   for (const season of seasons) {
+    if (isSpecials(season.season_number)) continue
     // `continue`, not `break`: a break would end the scan at the first season
     // above the target, which is only safe if seasons arrive ascending. The
     // API happens to return them that way, but the signature does not say so
@@ -68,7 +73,9 @@ export function buildEpisodesToMark(
     episode: number
     watched: true
   }> = []
+  if (isSpecials(targetSeason)) return episodesToMark
   for (const season of seasons) {
+    if (isSpecials(season.season_number)) continue
     if (season.season_number > targetSeason) continue
     if (season.episodes) {
       for (const episode of season.episodes) {
@@ -121,7 +128,9 @@ export function buildEpisodesToUnmark(
     episode: number
     watched: false
   }> = []
+  if (isSpecials(targetSeason)) return episodesToUnmark
   for (const season of seasons) {
+    if (isSpecials(season.season_number)) continue
     if (season.season_number < targetSeason) continue
     if (season.episodes) {
       for (const episode of season.episodes) {
@@ -169,7 +178,7 @@ export function findLastAiredEpisode(
 ): { season: number; episode: number } | null {
   if (!seasons) return null
   const ordered = [...seasons]
-    .filter((s) => s.season_number > 0)
+    .filter((s) => !isSpecials(s.season_number))
     .sort((a, b) => b.season_number - a.season_number)
 
   for (const season of ordered) {

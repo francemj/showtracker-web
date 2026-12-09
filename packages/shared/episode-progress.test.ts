@@ -340,3 +340,52 @@ describe("inferShowStatus", () => {
     )
   })
 })
+
+describe("specials", () => {
+  const withSpecials = [
+    season(0, [episode(1, AIRED), episode(2, AIRED)]),
+    ...twoSeasons,
+  ]
+
+  it("doesn't count an unwatched special as a gap before a regular episode", () => {
+    const progress = watched([1, 1], [1, 2], [1, 3])
+    assert.equal(
+      hasUnwatchedEpisodesBefore(withSpecials, progress, 2, 1),
+      false
+    )
+  })
+
+  it("never sweeps specials into marking previous episodes", () => {
+    assert.deepEqual(
+      buildEpisodesToMark(withSpecials, [], 1, 2).map((e) => [
+        e.season,
+        e.episode,
+      ]),
+      [
+        [1, 1],
+        [1, 2],
+      ]
+    )
+  })
+
+  it("never cascades from a special to the regular seasons", () => {
+    const progress = watched([0, 1], [1, 1], [2, 3])
+    assert.equal(hasUnwatchedEpisodesBefore(withSpecials, [], 0, 2), false)
+    assert.deepEqual(buildEpisodesToMark(withSpecials, [], 0, 2), [])
+    assert.deepEqual(buildEpisodesToUnmark(withSpecials, progress, 0, 1), [])
+  })
+
+  it("leaves watched specials alone when unmarking regular episodes", () => {
+    const progress = watched([0, 1], [1, 3], [2, 1])
+    assert.deepEqual(
+      buildEpisodesToUnmark(withSpecials, progress, 1, 3).map((e) => [
+        e.season,
+        e.episode,
+      ]),
+      [
+        [1, 3],
+        [2, 1],
+      ]
+    )
+  })
+})

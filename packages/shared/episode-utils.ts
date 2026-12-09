@@ -35,3 +35,23 @@ export function formatAirDate(
   const parsed = parseAirDate(airDate)
   return parsed ? parsed.toLocaleDateString(undefined, options) : null
 }
+
+/**
+ * Where a special falls in watch order, for display: "Airs before S2 E4",
+ * "Airs before Season 2" or "Airs after Season 2". Null when the provider
+ * doesn't place it.
+ */
+export function specialPlacement(episode: {
+  airs_before_season?: number | null
+  airs_before_episode?: number | null
+  airs_after_season?: number | null
+}): string | null {
+  const { airs_before_season, airs_before_episode, airs_after_season } = episode
+  if (airs_before_season) {
+    return airs_before_episode
+      ? `Airs before S${airs_before_season} E${airs_before_episode}`
+      : `Airs before Season ${airs_before_season}`
+  }
+  if (airs_after_season) return `Airs after Season ${airs_after_season}`
+  return null
+}

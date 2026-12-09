@@ -13,6 +13,13 @@ export interface ProviderEpisode {
   stillPath: string | null
   airDate: string | null
   runtime: number | null
+  /**
+   * Where a special falls among the regular episodes, when the provider says.
+   * Always null for regular episodes.
+   */
+  airsBeforeSeason: number | null
+  airsBeforeEpisode: number | null
+  airsAfterSeason: number | null
 }
 
 export interface ProviderSeason {
@@ -86,4 +93,6 @@ export interface MetadataProvider {
     seasonNumber: number,
     options?: ProviderFetchOptions
   ): Promise<ProviderSeason>
+  /** Whether a stored show (its `raw`) lists a specials season. */
+  hasSpecials(raw: unknown): boolean
 }
