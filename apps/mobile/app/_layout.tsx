@@ -1,3 +1,4 @@
+import { Sentry } from "../lib/sentry"
 import React, { useEffect } from "react"
 import { useColorScheme } from "react-native"
 import { Stack } from "expo-router"
@@ -76,7 +77,7 @@ const darkTheme = {
   },
 }
 
-export default function RootLayout() {
+function RootLayout() {
   const colorScheme = useColorScheme()
   const theme = colorScheme === "dark" ? darkTheme : lightTheme
 
@@ -117,3 +118,5 @@ export default function RootLayout() {
     </SafeAreaProvider>
   )
 }
+
+export default Sentry.wrap(RootLayout)

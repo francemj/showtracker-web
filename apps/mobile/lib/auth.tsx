@@ -9,6 +9,7 @@ import * as SecureStore from "expo-secure-store"
 import { Passkey } from "react-native-passkey"
 import { setApiTokenGetter } from "@showtracker/api-client"
 import { API_URL } from "./config"
+import { Sentry } from "./sentry"
 
 const TOKEN_KEY = "showtracker.session"
 
@@ -128,6 +129,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null)
     }
   }, [])
+
+  useEffect(() => {
+    Sentry.setUser(user ? { id: user.id } : null)
+  }, [user])
 
   useEffect(() => {
     let cancelled = false

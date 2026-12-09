@@ -5,6 +5,7 @@
     "paths": {
       "@showtracker/shared": ["../../packages/shared/schema.ts"],
       "@showtracker/shared/status": ["../../packages/shared/status.ts"],
+      "@showtracker/shared/sentry-scrub": ["../../packages/shared/sentry-scrub.ts"],
       "@showtracker/api-client": ["../../packages/api-client/src/index.ts"]
     }
   }

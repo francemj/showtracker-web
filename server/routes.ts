@@ -15,6 +15,9 @@ import {
   sql,
 } from "drizzle-orm"
 import { db } from "./lib/db"
+import { redis } from "./lib/redis"
+import { checkHealth } from "./lib/health"
+import { Sentry } from "./lib/sentry"
 import {
   episodes,
   publicShowColumns,
@@ -169,6 +172,7 @@ const authMiddleware = async (
   }
 
   req.userId = user.id
+  Sentry.setUser({ id: user.id })
   next()
 }
 
@@ -197,6 +201,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     keyGenerator: userKeyGenerator,
     standardHeaders: true,
     legacyHeaders: false,
+  })
+
+  // For uptime monitoring, so ahead of the rate limiter: a monitor polling from
+  // a handful of IPs must never be told 429. Not cached, since a cached answer
+  // would report on a database that may since have gone away.
+  app.get("/api/health", async (_req: Request, res: Response) => {
+    const report = await checkHealth({
+      database: () => db.execute(sql`select 1`),
+      redis: () => redis.ping(),
+    })
+    res
+      .set("Cache-Control", "no-store")
+      .status(report.database === "ok" ? 200 : 503)
+      .json(report)
   })
 
   app.use(apiLimiter)
