@@ -12,10 +12,13 @@ export default function Privacy() {
         Showtracker is a TV show tracker, available at tracker.mfranceschini.dev
         and as a mobile app. It is run by Matt Franceschini, an individual, not
         a company. In this policy "we" and "us" mean Matt Franceschini, who is
-        the controller of your personal data under the GDPR. This policy
-        explains what we collect, why, who helps us run the service, and what
-        you can do about it. If anything here is unclear, email <ContactEmail />
-        .
+        the person accountable for your personal information. Showtracker is run
+        from Ontario, Canada, so Canada's Personal Information Protection and
+        Electronic Documents Act (PIPEDA) applies. Depending on where you live,
+        the GDPR (where we are the controller of your data) or US state laws
+        such as the CCPA may apply too. This policy explains what we collect,
+        why, who helps us run the service, and what you can do about it. If
+        anything here is unclear, email <ContactEmail />.
       </p>
       <p>
         The short version: we collect what we need to run your account and your
@@ -129,6 +132,11 @@ export default function Privacy() {
         </li>
       </ul>
       <p>
+        Under PIPEDA, we rely on the consent you give when you create an
+        account, for the purposes described in this policy. You can withdraw it
+        at any time by deleting your account.
+      </p>
+      <p>
         Episode reminders on your phone only run if you allow notifications. You
         can turn them off per show in the app, or for the whole app in your
         phone's settings.
@@ -196,12 +204,16 @@ export default function Privacy() {
         privacy policy.
       </p>
 
-      <h3>International transfers</h3>
+      <h3>Where your data is stored</h3>
       <p>
-        Our servers and our providers' services are in the United States. If you
-        use Showtracker from elsewhere, your data is transferred there. Where
-        the law requires it, we rely on our providers' standard contractual
-        clauses or equivalent safeguards.
+        Your personal information is stored and processed outside Canada, in the
+        United States: on our database server with DigitalOcean in New Jersey,
+        and by Upstash, Vercel and Sentry. Our encrypted backups are stored with
+        Cloudflare. While it is there, your information may be accessible to
+        courts, law enforcement and national security authorities under the laws
+        of those places. If you are in the EEA or UK, we rely on our providers'
+        standard contractual clauses or equivalent safeguards for these
+        transfers.
       </p>
 
       <h2>How long we keep it</h2>
@@ -248,8 +260,13 @@ export default function Privacy() {
           we'll help.
         </li>
         <li>
-          <strong>Complain:</strong> if you are in the EEA or UK, you can
-          complain to your local data protection authority.
+          <strong>Complain:</strong> please contact us first so we can try to
+          fix it. If you are in Canada, you can complain to the{" "}
+          <a href="https://www.priv.gc.ca" target="_blank" rel="noreferrer">
+            Office of the Privacy Commissioner of Canada
+          </a>
+          . If you are in the EEA or UK, you can complain to your local data
+          protection authority.
         </li>
       </ul>
       <p>
@@ -332,7 +349,8 @@ export default function Privacy() {
 
       <h2>Contact</h2>
       <p>
-        Questions or requests: <ContactEmail />. See also our{" "}
+        Matt Franceschini is accountable for the personal information
+        Showtracker holds. Questions or requests: <ContactEmail />. See also our{" "}
         <Link href="/terms">Terms of Service</Link>.
       </p>
     </LegalLayout>

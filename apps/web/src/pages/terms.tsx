@@ -138,10 +138,13 @@ export default function Terms() {
 
       <h2>Governing law</h2>
       <p>
-        These terms are governed by the laws of [GOVERNING LAW], and any dispute
-        will be resolved in the courts of [VENUE], except where the law where
-        you live gives you the right to bring a claim in your local courts. If
-        any part of these terms can't be enforced, the rest still applies.
+        These terms are governed by the laws of the Province of Ontario and the
+        federal laws of Canada applicable there, without regard to
+        conflict-of-law rules. Any dispute will be resolved in the courts of the
+        Province of Ontario. This doesn't take away any mandatory consumer
+        protections you have under the law where you live, including any right
+        to bring a claim in your local courts. If any part of these terms can't
+        be enforced, the rest still applies.
       </p>
 
       <h2>Contact</h2>
