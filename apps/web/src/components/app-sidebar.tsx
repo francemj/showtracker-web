@@ -245,6 +245,14 @@ export function AppSidebar() {
               <LogOut className="w-4 h-4 mr-2" />
               Sign Out
             </Button>
+            <a
+              href="https://thetvdb.com"
+              target="_blank"
+              rel="noreferrer"
+              className="block text-center font-mono text-[10.5px] text-sidebar-foreground/40 hover:underline"
+            >
+              Metadata from TheTVDB
+            </a>
           </>
         ) : (
           <div className="flex flex-col items-center gap-2">

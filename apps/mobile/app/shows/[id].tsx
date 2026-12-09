@@ -7,6 +7,7 @@ import {
   ImageBackground,
   ScrollView,
   Alert,
+  Linking,
 } from "react-native"
 import { Text, Menu, ActivityIndicator } from "react-native-paper"
 import { LinearGradient } from "expo-linear-gradient"
@@ -20,7 +21,6 @@ import type {
   ShowSeason,
   EpisodeProgress,
 } from "@showtracker/shared"
-import { imageUrl } from "@showtracker/shared"
 import {
   isEpisodeAired,
   formatAirDate,
@@ -403,8 +403,7 @@ export default function ShowDetailScreen() {
     )
   }
 
-  const backdropUri =
-    imageUrl(show.backdropPath, "w780") ?? imageUrl(show.posterPath, "w780")
+  const backdropUri = show.backdropPath ?? show.posterPath
 
   const isInCollection = !!show.userShow
   const currentStatus = show.userShow?.status as StatusKey | undefined
@@ -894,6 +893,15 @@ export default function ShowDetailScreen() {
             })}
           </View>
         )}
+        <TouchableOpacity
+          onPress={() => Linking.openURL("https://thetvdb.com")}
+          accessibilityRole="link"
+          style={styles.credit}
+        >
+          <Text style={[styles.creditText, { color: t.fgFaint }]}>
+            Metadata from TheTVDB
+          </Text>
+        </TouchableOpacity>
       </Animated.ScrollView>
     </>
   )
@@ -1088,6 +1096,14 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     color: "#fff",
     letterSpacing: 0.5,
+  },
+  credit: {
+    alignSelf: "center",
+    paddingVertical: 24,
+  },
+  creditText: {
+    fontFamily: MONO,
+    fontSize: 11,
   },
   darkChip: {
     paddingHorizontal: 9,

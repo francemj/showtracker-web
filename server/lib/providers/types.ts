@@ -35,18 +35,17 @@ export interface ProviderShow {
   imdbId: string | null
   name: string
   overview: string | null
-  /**
-   * Poster and backdrop are stored exactly as the provider gives them: TMDB
-   * returns a path that needs a CDN base and a size, TVDB returns a complete
-   * URL. Resolving that difference belongs to the image helper, not here.
-   */
+  /** Complete artwork URLs, ready to display. */
   posterPath: string | null
   backdropPath: string | null
   firstAirDate: string | null
   voteAverage: string | null
   numberOfSeasons: number | null
   numberOfEpisodes: number | null
-  /** Upstream production status, e.g. "Returning Series", "Ended". */
+  /**
+   * Production status in the words the clients compare against: "Returning
+   * Series", "Ended" or "In Production".
+   */
   status: string | null
   genres: string[]
   raw: unknown

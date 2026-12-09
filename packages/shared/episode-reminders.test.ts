@@ -160,10 +160,12 @@ describe("describeShowDay", () => {
 
   it("names a single episode when it has a real title", () => {
     assert.equal(describeShowDay(day([episode()])), "S1 E3 · Jigsaw Puzzle")
-    assert.equal(
-      describeShowDay(day([episode({ name: "Episode 3" })])),
-      "S1 E3"
-    )
+    for (const placeholder of ["Episode 3", "TBA"]) {
+      assert.equal(
+        describeShowDay(day([episode({ name: placeholder })])),
+        "S1 E3"
+      )
+    }
   })
 
   it("ranges a run of episodes and counts them", () => {

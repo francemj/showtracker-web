@@ -12,7 +12,6 @@ import {
 import { useRouter } from "expo-router"
 import { useBottomTabBarHeight } from "expo-router/js-tabs"
 import type { ShowWithProgress } from "@showtracker/shared"
-import { imageUrl } from "@showtracker/shared"
 import {
   useAppTheme,
   StatusKey,
@@ -272,7 +271,7 @@ export function PosterGrid({
         ) : undefined
       }
       renderItem={({ item: show }) => {
-        const posterUri = imageUrl(show.posterPath, "w342")
+        const posterUri = show.posterPath
         const isCaughtUp = status === "caught_up"
         const progress =
           show.watchedEpisodes != null &&

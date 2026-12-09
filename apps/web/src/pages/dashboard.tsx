@@ -8,7 +8,6 @@ import {
   formatAirDate,
   isEpisodeAired,
 } from "@shared/schema"
-import { imageUrl } from "@shared/images"
 import { Link, useLocation } from "wouter"
 import { apiRequest } from "@/lib/queryClient"
 import { statusPalette } from "@/lib/status"
@@ -63,10 +62,7 @@ function ThisWeek({
                   className="flex items-center gap-3 group"
                 >
                   <img
-                    src={
-                      imageUrl(show.posterPath, "w185") ??
-                      "/placeholder-poster.svg"
-                    }
+                    src={show.posterPath ?? "/placeholder-poster.svg"}
                     alt=""
                     className="w-10 h-[60px] rounded-md object-cover bg-muted shrink-0"
                     loading="lazy"
@@ -141,8 +137,7 @@ function PosterRow({
       </div>
       <div className="flex gap-5 overflow-x-auto pb-2 -mx-1 px-1">
         {shows.map((show) => {
-          const posterUrl =
-            imageUrl(show.posterPath, "w500") ?? "/placeholder-poster.svg"
+          const posterUrl = show.posterPath ?? "/placeholder-poster.svg"
           const progress = show.progress || 0
           return (
             <Link
@@ -331,7 +326,7 @@ export default function Dashboard() {
       }),
   })
 
-  const backdropUrl = imageUrl(featured?.backdropPath, "w1280")
+  const backdropUrl = featured?.backdropPath
 
   return (
     <div>

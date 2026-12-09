@@ -49,7 +49,14 @@ function CinematicPanel() {
           </p>
         </div>
         <div className="hidden font-mono text-[11px] tracking-[0.08em] text-[hsl(60_10%_95%_/_0.38)] lg:block">
-          Powered by TMDB
+          <a
+            href="https://thetvdb.com"
+            target="_blank"
+            rel="noreferrer"
+            className="hover:underline"
+          >
+            Metadata from TheTVDB
+          </a>
         </div>
       </div>
     </div>

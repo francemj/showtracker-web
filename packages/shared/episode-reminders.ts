@@ -59,9 +59,9 @@ export const REMINDER_ID_PREFIX = "episode:"
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-// TMDB names episodes it knows nothing about yet "Episode 3"; quoting that back
-// says nothing the S/E numbers don't.
-const PLACEHOLDER_NAME = /^Episode \d+$/i
+// Episodes nobody has named yet come through as "TBA" or "Episode 3"; quoting
+// that back says nothing the S/E numbers don't.
+const PLACEHOLDER_NAME = /^(Episode \d+|TBA|TBD)$/i
 
 function groupByShowAndDay(upcoming: UpcomingEpisode[]): ShowDay[] {
   const groups = new Map<string, ShowDay>()

@@ -29,7 +29,6 @@ import {
   airingThisWeek,
   describeShowDay,
   formatAirDate,
-  imageUrl,
 } from "@showtracker/shared"
 import {
   useAppTheme,
@@ -70,7 +69,7 @@ function HeroSection({
   const sp = STATUS_COLORS.watching
   const next = show.nextEpisode
   const backdropUri =
-    imageUrl(show.backdropPath, "w780") ?? imageUrl(show.posterPath, "w780")
+    show.backdropPath ?? show.posterPath
 
   return (
     <View style={styles.heroContainer}>
@@ -239,7 +238,7 @@ function ThisWeekSection({
                 })}
             </Text>
             {day.shows.map((show) => {
-              const poster = imageUrl(show.posterPath, "w185")
+              const poster = show.posterPath
               return (
                 <TouchableOpacity
                   key={show.showId}
@@ -352,7 +351,7 @@ function CarouselCard({
 }) {
   const t = useAppTheme()
   const router = useRouter()
-  const posterUri = imageUrl(show.posterPath, "w300")
+  const posterUri = show.posterPath
   const isCaughtUp = status === "caught_up"
   const progress =
     show.watchedEpisodes != null &&
