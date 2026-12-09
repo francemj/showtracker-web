@@ -11,6 +11,11 @@ import { setApiTokenGetter } from "@showtracker/api-client"
 import { API_URL } from "./config"
 
 const TOKEN_KEY = "showtracker.session"
+
+// At module scope rather than in the provider: the reminder background task
+// calls the API with no UI mounted, so the client has to know where the token
+// lives as soon as this module loads.
+setApiTokenGetter(() => SecureStore.getItemAsync(TOKEN_KEY))
 // Whether a passkey was enrolled from this device, so sign-in can lead with
 // Face ID instead of offering it to people who have never set one up.
 const PASSKEY_KEY = "showtracker.passkeyEnrolled"
@@ -125,8 +130,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   useEffect(() => {
-    setApiTokenGetter(() => SecureStore.getItemAsync(TOKEN_KEY))
-
     let cancelled = false
     void (async () => {
       const enrolled = await SecureStore.getItemAsync(PASSKEY_KEY)

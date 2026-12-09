@@ -23,6 +23,8 @@ import {
   JetBrainsMono_600SemiBold,
 } from "@expo-google-fonts/jetbrains-mono"
 import { AuthProvider } from "../lib/auth"
+// Registers the reminder background task, which has to exist before any UI.
+import "../lib/reminderRefresh"
 import { queryClient } from "../lib/queryClient"
 import { StatusValidationTrigger } from "../lib/statusValidation"
 

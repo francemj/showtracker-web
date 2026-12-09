@@ -12,6 +12,7 @@ import {
 export * from "./episode-utils"
 export * from "./images"
 export * from "./episode-progress"
+export * from "./episode-reminders"
 
 // Users table.
 export const users = pgTable("users", {
@@ -121,20 +122,6 @@ export const watchProgress = pgTable("watch_progress", {
   watchedAt: timestamp("watched_at"),
 })
 
-// Device tokens for push notifications (mobile app)
-export const deviceTokens = pgTable("device_tokens", {
-  id: text("id")
-    .primaryKey()
-    .default(sql`gen_random_uuid()::text`),
-  userId: text("user_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  token: text("token").notNull().unique(),
-  platform: text("platform").notNull(), // "ios" | "android"
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-})
-
 /**
  * Sort-support views, declared with .existing() because their SQL lives in
  * database-schema.sql rather than being generated from here.
@@ -184,8 +171,6 @@ export type UserShow = typeof userShows.$inferSelect
 export type Episode = typeof episodes.$inferSelect
 
 export type WatchProgress = typeof watchProgress.$inferSelect
-
-export type DeviceToken = typeof deviceTokens.$inferSelect
 
 // Additional types for frontend
 export type { StatusKey } from "./status"

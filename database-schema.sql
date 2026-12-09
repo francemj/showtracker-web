@@ -159,18 +159,6 @@ CREATE INDEX IF NOT EXISTS idx_user_shows_status ON user_shows(status);
 CREATE INDEX IF NOT EXISTS idx_watch_progress_user_id ON watch_progress(user_id);
 CREATE INDEX IF NOT EXISTS idx_watch_progress_show_id ON watch_progress(show_id);
 
--- Device tokens for push notifications (mobile app)
-CREATE TABLE IF NOT EXISTS device_tokens (
-  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
-  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  token TEXT NOT NULL UNIQUE,
-  platform TEXT NOT NULL, -- 'ios' | 'android'
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL,
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW() NOT NULL
-);
-
-CREATE INDEX IF NOT EXISTS idx_device_tokens_user_id ON device_tokens(user_id);
-
 -- Sort-support views for the library list.
 --
 -- These existed only in the previously hosted project and in no repo file until

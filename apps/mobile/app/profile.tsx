@@ -14,7 +14,11 @@ import { useMutation } from "@tanstack/react-query"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { apiRequest } from "@showtracker/api-client"
 import { useAuth } from "../lib/auth"
-import { hasPushPermission, requestPushPermission } from "../lib/notifications"
+import {
+  enableEpisodeReminders,
+  hasNotificationPermission,
+} from "../lib/notifications"
+import { startReminderRefresh } from "../lib/reminderRefresh"
 import {
   useAppTheme,
   STATUS_COLORS,
@@ -50,7 +54,7 @@ export default function ProfileScreen() {
   const [enrolling, setEnrolling] = useState(false)
 
   useEffect(() => {
-    hasPushPermission().then(setPushEnabled)
+    hasNotificationPermission().then(setPushEnabled)
   }, [])
 
   const enrollPasskey = async () => {
@@ -73,8 +77,9 @@ export default function ProfileScreen() {
   }
 
   const enablePush = async () => {
-    const granted = await requestPushPermission()
+    const granted = await enableEpisodeReminders()
     setPushEnabled(granted)
+    if (granted) startReminderRefresh().catch(() => {})
     if (!granted) {
       Alert.alert(
         "Notifications are off",
@@ -206,7 +211,7 @@ export default function ProfileScreen() {
               Turn on episode notifications
             </Text>
             <Text style={[styles.notifyBtnHint, { color: t.fgMuted }]}>
-              Get told when a show you follow airs something new.
+              A heads-up on the morning a show you follow has a new episode.
             </Text>
           </TouchableOpacity>
         )}

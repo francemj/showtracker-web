@@ -16,7 +16,6 @@ import {
 } from "drizzle-orm"
 import { db } from "./lib/db"
 import {
-  deviceTokens,
   episodes,
   publicShowColumns,
   shows,
@@ -27,6 +26,7 @@ import {
   watchProgress,
 } from "../packages/shared/schema"
 import { provider } from "./lib/providers"
+import { upcomingEpisodes } from "./lib/upcoming"
 import {
   metadataFor,
   recordShows,
@@ -35,7 +35,10 @@ import {
 } from "./lib/catalog"
 import type { ProviderSeason, ProviderShow } from "./lib/providers"
 import { toSearchPayload, toSeasonPayload } from "./lib/providers/wire"
-import type { ShowSeason } from "../packages/shared/schema"
+import {
+  REMINDER_WINDOW_DAYS,
+  type ShowSeason,
+} from "../packages/shared/schema"
 import {
   APP_URL,
   consumePasswordResetToken,
@@ -625,7 +628,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   )
 
-  // Delete account (cascades to user_shows, watch_progress, device_tokens, user_credentials)
+  // Delete account (cascades to user_shows, watch_progress, user_credentials)
   app.delete(
     "/api/user",
     authMiddleware,
@@ -641,39 +644,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   )
 
-  // Register mobile push notification token
-  app.post(
-    "/api/devices/register",
+  // Episodes airing soon in shows the user follows, for the app to schedule
+  // its own reminders. Air dates are calendar dates with no time zone, and
+  // which one is "today" depends on where the phone is, so the window is padded
+  // a day either side; the app keeps only reminders still ahead of it.
+  app.get(
+    "/api/user/upcoming-episodes",
     authMiddleware,
     async (req: AuthRequest, res: Response) => {
       try {
-        const { token, platform } = req.body as {
-          token: string
-          platform: string
-        }
-        if (!token || !platform) {
-          return res
-            .status(400)
-            .json({ message: "token and platform are required" })
-        }
-        if (platform !== "ios" && platform !== "android") {
-          return res
-            .status(400)
-            .json({ message: "platform must be 'ios' or 'android'" })
-        }
-
-        await db
-          .insert(deviceTokens)
-          .values({ userId: req.userId!, token, platform })
-          .onConflictDoUpdate({
-            target: deviceTokens.token,
-            set: { userId: req.userId!, platform, updatedAt: new Date() },
-          })
-
-        res.json({ message: "Device registered" })
-      } catch (err) {
-        console.error("Error registering device:", err)
-        res.status(500).json({ message: "Failed to register device" })
+        const day = 24 * 60 * 60 * 1000
+        const isoDate = (ms: number) => new Date(ms).toISOString().slice(0, 10)
+        const now = Date.now()
+        res.json(
+          await upcomingEpisodes(
+            req.userId!,
+            isoDate(now - day),
+            isoDate(now + (REMINDER_WINDOW_DAYS + 1) * day)
+          )
+        )
+      } catch (error) {
+        console.error("Upcoming episodes error:", error)
+        res.status(500).json({ message: "Failed to get upcoming episodes" })
       }
     }
   )

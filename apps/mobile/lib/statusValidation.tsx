@@ -62,6 +62,12 @@ async function tryRun(
   }
 }
 
+// For the reminder background task. Shares the foreground throttle, so a
+// background run and an app open never both ask within five minutes.
+export function refreshShowStatuses(): Promise<void> {
+  return tryRun("all", STORAGE_KEY_FOREGROUND, THROTTLE_FOREGROUND_MS)
+}
+
 // Mirrors apps/web/src/components/status-validation-trigger.tsx, adapted for
 // mobile: sessionStorage -> AsyncStorage, and wouter route changes -> AppState
 // foreground transitions (there's no equivalent of a SPA route change here).
