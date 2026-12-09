@@ -22,7 +22,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useBottomTabBarHeight } from "expo-router/js-tabs"
 import { apiRequest } from "@showtracker/api-client"
 import type { ShowSearchResult, UserShow, SearchResponse } from "@showtracker/shared"
-import { imageUrl } from "@showtracker/shared"
 import {
   useAppTheme,
   STATUS_COLORS,
@@ -70,7 +69,7 @@ function SearchResultRow({
   const isReturning = effectiveStatus === "Returning Series"
 
   const collectionStatus = userShow?.status as StatusKey | undefined
-  const posterUri = imageUrl(show.poster_path, "w200")
+  const posterUri = show.poster_path
 
   return (
     <TouchableOpacity

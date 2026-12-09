@@ -5,7 +5,7 @@ Monorepo for a TV show tracker — search shows via [The Movie Database](https:/
 ## What it does
 
 - **Auth**: Email and password, or a passkey (Face ID / Touch ID / Windows Hello), on our own screens — no identity provider, no redirect, no popup. Web holds its session in an httpOnly cookie; mobile holds a bearer token in SecureStore. See [AUTH.md](./AUTH.md).
-- **Shows**: Search TMDB, add shows with a status (want to watch, watching, completed), and see posters, seasons, and episodes cached in the database.
+- **Shows**: Search TheTVDB, add shows with a status (want to watch, watching, completed), and see posters, seasons, and episodes cached in the database.
 - **Progress**: Mark episodes watched, with logic for bulk watch/unwatch, status ↔ progress sync, and air-date–aware status for ongoing shows.
 
 ## Tech stack
@@ -20,7 +20,7 @@ Monorepo for a TV show tracker — search shows via [The Movie Database](https:/
 | Entry | `api/index.ts` — local dev attaches Vite middleware for HMR; production serves `dist/public` |
 | Data | Self-hosted PostgreSQL via [Drizzle](https://orm.drizzle.team/) over `postgres.js`, behind PgBouncer |
 | Auth | Own sessions in Postgres, passkeys via [SimpleWebAuthn](https://simplewebauthn.dev) (`server/lib/auth.ts`) |
-| External API | TMDB for show metadata |
+| External API | TheTVDB (v4) for show metadata |
 
 ### Mobile (`apps/mobile`)
 
@@ -50,7 +50,7 @@ packages/
   api-client/         # Shared typed API client
   shared/             # Shared schemas and types
 api/index.ts          # Express app + Vercel serverless handler
-server/               # API routes, database/TMDB/auth helpers
+server/               # API routes, database/metadata-provider/auth helpers
 database-schema.sql   # Postgres schema (source of truth)
 ```
 
@@ -58,8 +58,8 @@ database-schema.sql   # Postgres schema (source of truth)
 
 - **Node.js** 20+ recommended (aligned with `@types/node` and tooling in this repo)
 - A PostgreSQL database with `database-schema.sql` applied (see the `postgres-host` repo)
-- TMDB API key
-- Upstash Redis REST URL and token (required at server startup; caches TMDB responses)
+- TheTVDB API key (from the [API keys page](https://www.thetvdb.com/dashboard/account/apikey))
+- Upstash Redis REST URL and token (required at server startup; caches TheTVDB responses)
 - A [Resend](https://resend.com/) API key for password-reset email, and — for mobile passkeys — the app-association values in [AUTH.md](./AUTH.md)
 
 ## Environment variables
@@ -70,7 +70,7 @@ Config is loaded from **`.env.<NODE_ENV>`** (e.g. `.env.development`, `.env.prod
 |----------|--------|---------|
 | `DATABASE_URL` | Server | Postgres connection string, via PgBouncer, with `sslmode=verify-full` |
 | `APP_URL` | Server | Public origin; the passkey relying party and the base for reset links |
-| `TMDB_API_KEY` | Server | TMDB API v3 key |
+| `TVDB_API_KEY` | Server | TheTVDB v4 API key |
 | `UPSTASH_REDIS_REST_URL` | Server | Upstash Redis REST endpoint |
 | `UPSTASH_REDIS_REST_TOKEN` | Server | Upstash Redis token |
 | `PORT` | Server | Optional; default **3000** locally |
@@ -191,6 +191,6 @@ This app uses native modules (`react-native-passkey`, `expo-notifications`), so 
 ## External services
 
 - **PostgreSQL** — application data, and every session and credential, self-hosted
-- **TMDB** — TV search, details, seasons, episodes
-- **Upstash Redis** — short-lived cache for TMDB responses
+- **TheTVDB** — TV search, details, seasons, episodes, artwork
+- **Upstash Redis** — short-lived cache for TheTVDB responses and its login token
 - **Resend** — password-reset email

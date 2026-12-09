@@ -1,5 +1,4 @@
 import { ShowWithProgress } from "@shared/schema"
-import { imageUrl } from "@shared/images"
 import { Link } from "wouter"
 import { Star, Check } from "lucide-react"
 import { useMutation } from "@tanstack/react-query"
@@ -19,8 +18,7 @@ interface ShowCardProps {
 export function ShowCard({ show, href, hideStatusBadge }: ShowCardProps) {
   const { toast } = useToast()
   const { theme } = useTheme()
-  const posterUrl =
-    imageUrl(show.posterPath, "w500") ?? "/placeholder-poster.svg"
+  const posterUrl = show.posterPath ?? "/placeholder-poster.svg"
 
   const progress = show.progress || 0
   const year = show.firstAirDate

@@ -30,7 +30,6 @@ import {
   buildEpisodesToUnmark,
   findLastAiredEpisode,
 } from "@shared/schema"
-import { imageUrl } from "@shared/images"
 import { queryClient, apiRequest } from "@/lib/queryClient"
 import { useToast } from "@/hooks/use-toast"
 import { invalidateStatusRelatedQueries } from "@/components/status-validation-trigger"
@@ -447,8 +446,7 @@ export default function ShowDetail() {
     )
   }
 
-  const backdropUrl =
-    imageUrl(show.backdropPath, "w1280") ?? imageUrl(show.posterPath, "w500")
+  const backdropUrl = show.backdropPath ?? show.posterPath
 
   const userStatus = show.userShow?.status as StatusKey | undefined
   const sp = userStatus

@@ -19,10 +19,10 @@ import type { ProviderShow } from "./providers"
 /**
  * The boundary between our show ids and the provider's. Needs a Postgres with
  * database-schema.sql applied, like the auth suite. The provider is stubbed
- * at fetch, so nothing here reaches TMDB.
+ * at fetch, so nothing here reaches TVDB.
  */
 
-process.env.TMDB_API_KEY ??= "test-key"
+process.env.TVDB_API_KEY ??= "test-key"
 process.env.UPSTASH_REDIS_REST_URL ??= "https://redis.invalid"
 process.env.UPSTASH_REDIS_REST_TOKEN ??= "test-token"
 
@@ -32,7 +32,7 @@ before(async () => {
   catalog = await import("./catalog")
 })
 
-// Provider ids well clear of real TMDB ids, unique to this run.
+// Provider ids well clear of real TVDB ids, unique to this run.
 const base = 900_000_000 + Math.floor(Math.random() * 1_000_000) * 10
 const created: string[] = []
 
@@ -40,22 +40,24 @@ after(async () => {
   if (created.length) await db.delete(shows).where(inArray(shows.id, created))
 })
 
-let tmdb: Record<string, unknown> = {}
-let tmdbUrls: string[] = []
+const TVDB = "https://api4.thetvdb.com/v4"
+let upstream: Record<string, unknown> = {}
+let upstreamUrls: string[] = []
 
 beforeEach(() => {
-  tmdb = {}
-  tmdbUrls = []
+  upstream = {}
+  upstreamUrls = []
   mock.method(globalThis, "fetch", async (input: string | URL | Request) => {
     const url = typeof input === "string" ? input : input.toString()
-    if (!url.startsWith("https://api.themoviedb.org/")) {
+    if (!url.startsWith(TVDB)) {
       // Redis: answered, not thrown, so Upstash fails fast instead of retrying.
       return Response.json({ error: "unavailable" }, { status: 503 })
     }
-    tmdbUrls.push(url)
-    const path = new URL(url).pathname.replace("/3", "")
-    return path in tmdb
-      ? Response.json(tmdb[path])
+    const path = url.slice(TVDB.length)
+    if (path === "/login") return Response.json({ data: { token: "t" } })
+    upstreamUrls.push(url)
+    return path in upstream
+      ? Response.json(upstream[path])
       : Response.json({}, { status: 404 })
   })
   mock.method(console, "error", () => {})
@@ -102,7 +104,7 @@ describe("recordShows", () => {
     const id = first.get(base + 1)!
     assert.match(id, /^[0-9a-f-]{36}$/)
     assert.equal(again.get(base + 1), id)
-    assert.equal((await row(id)).provider, "tmdb")
+    assert.equal((await row(id)).provider, "tvdb")
   })
 
   it("does not let a partial search result overwrite a refreshed row", async () => {
@@ -162,7 +164,9 @@ describe("resolveShowId", () => {
     // A show's provider id is data, never an address: even one we have
     // stored resolves to nothing, and nothing is fetched to find out.
     await record(searchResult(base + 5, "E"))
-    tmdb[`/tv/${base + 6}`] = { id: base + 6, name: "F", status: "Ended" }
+    upstream[`/series/${base + 6}/extended?meta=translations`] = {
+      data: { id: base + 6, name: "F" },
+    }
 
     for (const raw of [
       base + 5,
@@ -172,38 +176,53 @@ describe("resolveShowId", () => {
     ]) {
       assert.equal(await catalog.resolveShowId(raw), null, String(raw))
     }
-    assert.equal(tmdbUrls.length, 0)
+    assert.equal(upstreamUrls.length, 0)
   })
 })
 
 describe("metadataFor", () => {
   it("fetches with the provider's id, not ours", async () => {
     const id = (await record(searchResult(base + 8, "G"))).get(base + 8)!
-    tmdb[`/tv/${base + 8}/season/1`] = { season_number: 1, episodes: [] }
+    upstream[`/series/${base + 8}/extended?meta=translations`] = {
+      data: { id: base + 8 },
+    }
+    upstream[`/series/${base + 8}/episodes/default/eng?page=0`] = {
+      data: { episodes: [] },
+    }
 
     await (await catalog.metadataFor(id)).getSeason(1)
-    assert.ok(tmdbUrls.some((url) => url.includes(`/tv/${base + 8}/season/1`)))
-    assert.ok(!tmdbUrls.some((url) => url.includes(id)))
+    assert.ok(upstreamUrls.some((url) => url.includes(`/series/${base + 8}/`)))
+    assert.ok(!upstreamUrls.some((url) => url.includes(id)))
   })
 
   it("refuses a show stored under another provider", async () => {
     const id = (await record(searchResult(base + 9, "H"))).get(base + 9)!
-    await db.update(shows).set({ provider: "tvdb" }).where(eq(shows.id, id))
+    await db.update(shows).set({ provider: "retired" }).where(eq(shows.id, id))
 
-    await assert.rejects(catalog.metadataFor(id), /stored under tvdb/)
-    assert.equal(tmdbUrls.length, 0)
+    await assert.rejects(catalog.metadataFor(id), /stored under retired/)
+    assert.equal(upstreamUrls.length, 0)
   })
 })
 
 describe("refreshShow", () => {
   it("writes the provider's full details over a partial row", async () => {
     const id = (await record(searchResult(base + 10, "I"))).get(base + 10)!
-    tmdb[`/tv/${base + 10}`] = {
-      id: base + 10,
-      name: "I",
-      status: "Returning Series",
-      number_of_seasons: 3,
-      external_ids: { imdb_id: "tt0000010" },
+    upstream[`/series/${base + 10}/extended?meta=translations`] = {
+      data: {
+        id: base + 10,
+        name: "I",
+        status: { name: "Continuing" },
+        remoteIds: [{ id: "tt0000010", sourceName: "IMDB" }],
+      },
+    }
+    upstream[`/series/${base + 10}/episodes/default/eng?page=0`] = {
+      data: {
+        episodes: [1, 2, 3].map((season) => ({
+          seasonNumber: season,
+          number: 1,
+          aired: "2020-01-01",
+        })),
+      },
     }
 
     await catalog.refreshShow(id)

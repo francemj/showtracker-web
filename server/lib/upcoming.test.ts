@@ -22,7 +22,7 @@ async function addShow(key: string, providerId: number) {
   const [row] = await db
     .insert(shows)
     .values({
-      provider: "tmdb",
+      provider: "tvdb",
       providerId,
       name: key,
       posterPath: `/${key}.jpg`,

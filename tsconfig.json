@@ -1,5 +1,5 @@
 {
-  "include": ["apps/web/src/**/*", "packages/shared/**/*", "server/**/*", "api/**/*", "dev/**/*"],
+  "include": ["apps/web/src/**/*", "packages/shared/**/*", "server/**/*", "api/**/*", "dev/**/*", "migrations/**/*"],
   "exclude": ["node_modules", "build", "dist"],
   "compilerOptions": {
     "incremental": true,
