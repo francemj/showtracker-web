@@ -43,7 +43,7 @@ function ThisWeek({
       <h2 className="font-serif font-normal text-[32px] leading-none tracking-[-0.02em] text-foreground pb-4">
         This week
       </h2>
-      <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
         {days.map((day) => (
           <div key={day.airDate}>
             <p className="font-mono text-[10.5px] text-muted-foreground uppercase tracking-[0.12em] font-medium mb-2.5">
@@ -449,7 +449,7 @@ export default function Dashboard() {
       </div>
 
       {/* Stats strip */}
-      <div className="flex gap-14 py-8">
+      <div className="grid grid-cols-2 gap-x-8 gap-y-6 py-8 sm:flex sm:gap-14">
         {[
           { v: stats?.totalShows ?? 0, l: "Shows", testId: "text-total-shows" },
           {

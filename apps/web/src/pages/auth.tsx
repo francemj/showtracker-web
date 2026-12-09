@@ -4,7 +4,7 @@ import { useAuth, browserSupportsWebAuthn } from "@/lib/auth"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Link } from "wouter"
+import { Link, useLocation } from "wouter"
 import { AuthLayout } from "@/components/auth-layout"
 
 type Mode = "signIn" | "signUp" | "forgot"
@@ -28,10 +28,11 @@ const COPY: Record<Mode, { eyebrow: string; heading: string; blurb: string }> =
     },
   }
 
-export default function AuthPage() {
+export default function AuthPage({ signUp = false }: { signUp?: boolean }) {
   const { login, register, loginWithPasskey, requestPasswordReset } = useAuth()
+  const [location, setLocation] = useLocation()
 
-  const [mode, setMode] = useState<Mode>("signIn")
+  const [mode, setMode] = useState<Mode>(signUp ? "signUp" : "signIn")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [name, setName] = useState("")
@@ -42,7 +43,14 @@ export default function AuthPage() {
   const copy = COPY[mode]
   const busy = pending !== null
 
+  // Sign-in and sign-up have their own URLs to link to; the form also shows
+  // in place at any app URL visited signed out, and switching there must not
+  // throw away the deep link.
   const switchTo = (next: Mode) => {
+    if (location === "/login" && next === "signUp")
+      return setLocation("/signup")
+    if (location === "/signup" && next === "signIn")
+      return setLocation("/login")
     setMode(next)
     setError(null)
     setNotice(null)

@@ -6,7 +6,11 @@ export const EFFECTIVE_DATE = "December 9, 2026"
 const CONTACT_EMAIL = "franceschinimatt+showtracker@gmail.com"
 
 export function ContactEmail() {
-  return <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+  return (
+    <a href={`mailto:${CONTACT_EMAIL}`} className="break-all">
+      {CONTACT_EMAIL}
+    </a>
+  )
 }
 
 export function LegalLinks({ className }: { className?: string }) {
@@ -20,6 +24,20 @@ export function LegalLinks({ className }: { className?: string }) {
         Terms
       </Link>
     </span>
+  )
+}
+
+// TheTVDB's licence requires this credit wherever its metadata is shown.
+export function TvdbAttribution() {
+  return (
+    <a
+      href="https://thetvdb.com"
+      target="_blank"
+      rel="noreferrer"
+      className="hover:underline"
+    >
+      Metadata from TheTVDB
+    </a>
   )
 }
 
@@ -79,14 +97,7 @@ export function LegalLayout({
         </article>
 
         <footer className="mt-16 border-t border-border pt-6 font-mono text-[11px] text-muted-foreground">
-          <a
-            href="https://thetvdb.com"
-            target="_blank"
-            rel="noreferrer"
-            className="hover:underline"
-          >
-            Metadata from TheTVDB
-          </a>
+          <TvdbAttribution />
         </footer>
       </main>
     </div>

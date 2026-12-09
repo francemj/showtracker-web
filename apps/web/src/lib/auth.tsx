@@ -37,6 +37,19 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
+// Not a credential, only a guess at what the session check will say, so `/` can
+// skip straight to the landing page for visitors and hold it back for members.
+// index.html reads the same key before any script loads.
+const SESSION_HINT_KEY = "showtracker:signed-in"
+
+export function hadSession(): boolean {
+  try {
+    return localStorage.getItem(SESSION_HINT_KEY) === "1"
+  } catch {
+    return false
+  }
+}
+
 /**
  * The session lives in an httpOnly cookie, so there is deliberately nothing
  * here that reads or stores a token — the browser attaches it, and script
@@ -65,6 +78,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setSentryUser(user ? { id: user.id } : null)
   }, [user])
+
+  useEffect(() => {
+    if (isLoading) return
+    try {
+      if (user) localStorage.setItem(SESSION_HINT_KEY, "1")
+      else localStorage.removeItem(SESSION_HINT_KEY)
+    } catch {
+      // Storage can be off (private mode); the hint is only an optimisation.
+    }
+  }, [user, isLoading])
 
   const login = async (email: string, password: string) => {
     const res = await apiRequest("POST", "/api/auth/login", { email, password })
