@@ -40,7 +40,7 @@ export default function ResetPassword() {
         heading={"That link looks\nincomplete."}
         blurb="Open the link from your email exactly as it was sent, or request a new one."
       >
-        <Button className="mt-8 w-full" onClick={() => setLocation("/")}>
+        <Button className="mt-8 w-full" onClick={() => setLocation("/login")}>
           Back to sign in
         </Button>
       </AuthLayout>

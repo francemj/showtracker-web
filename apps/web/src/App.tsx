@@ -1,4 +1,4 @@
-import { Switch, Route, useLocation } from "wouter"
+import { Switch, Route, Redirect, useLocation } from "wouter"
 import { useEffect, useRef } from "react"
 import { queryClient } from "./lib/queryClient"
 import { QueryClientProvider } from "@tanstack/react-query"
@@ -6,11 +6,12 @@ import { Toaster } from "@/components/ui/toaster"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { ThemeProvider } from "@/components/theme-provider"
-import { AuthProvider, useAuth } from "@/lib/auth"
+import { AuthProvider, hadSession, useAuth } from "@/lib/auth"
 import { AppSidebar } from "@/components/app-sidebar"
 import { MobileTabBar } from "@/components/mobile-tab-bar"
 import { StatusValidationTrigger } from "@/components/status-validation-trigger"
 import AuthPage from "@/pages/auth"
+import Landing, { LANDING_META } from "@/pages/landing"
 import ResetPassword from "@/pages/reset-password"
 import Privacy from "@/pages/privacy"
 import Terms from "@/pages/terms"
@@ -53,6 +54,8 @@ const PAGE_TITLES: Record<string, string> = {
   "/profile": "Profile",
   "/privacy": "Privacy Policy",
   "/terms": "Terms of Service",
+  "/login": "Sign in",
+  "/signup": "Create an account",
 }
 
 function AuthenticatedApp() {
@@ -70,9 +73,11 @@ function AuthenticatedApp() {
   // Show detail sets its own from the show name once loaded.
   useEffect(() => {
     const title = PAGE_TITLES[location]
-    if (title) document.title = `${title} · Showtracker`
+    if (location === "/" && !isAuthenticated)
+      document.title = LANDING_META.title
+    else if (title) document.title = `${title} · Showtracker`
     else if (!location.startsWith("/show/")) document.title = "Showtracker"
-  }, [location])
+  }, [location, isAuthenticated])
 
   // The app stores link here, so these render for anyone, signed in or not,
   // without waiting on the session check.
@@ -80,6 +85,10 @@ function AuthenticatedApp() {
   if (location === "/terms") return <Terms />
 
   if (isLoading) {
+    // Visitors get the landing page straight away (it is also what the
+    // prerendered HTML shows); only someone who was signed in last time waits
+    // on the check, so they don't see the landing page flash first.
+    if (location === "/" && !hadSession()) return <Landing />
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="text-center">
@@ -97,7 +106,15 @@ function AuthenticatedApp() {
   }
 
   if (!isAuthenticated) {
-    return <AuthPage />
+    if (location === "/") return <Landing />
+    // Any other app URL keeps the sign-in form in place, so a deep link still
+    // lands where it pointed once you sign in. The key resets the form when
+    // switching between /login and /signup.
+    return <AuthPage key={location} signUp={location === "/signup"} />
+  }
+
+  if (location === "/login" || location === "/signup") {
+    return <Redirect to="/" replace />
   }
 
   const style = {

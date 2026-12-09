@@ -1,14 +1,15 @@
 import { ReactNode } from "react"
-import { LegalLinks } from "@/components/legal-layout"
+import { Link } from "wouter"
+import { LegalLinks, TvdbAttribution } from "@/components/legal-layout"
 
 /**
  * The artwork is built from theme tokens rather than show posters: these
  * screens render before there is a session to fetch anything with, and a grid
  * of placeholder tiles reads as a stuck loading state.
  */
-function CinematicPanel() {
+export function CinematicBackdrop() {
   return (
-    <div className="relative overflow-hidden bg-[hsl(228_14%_7%)] lg:min-h-screen">
+    <>
       <div
         className="absolute inset-0"
         style={{
@@ -31,13 +32,24 @@ function CinematicPanel() {
             "linear-gradient(to top, hsl(228 14% 7%) 0%, transparent 45%)",
         }}
       />
+    </>
+  )
+}
+
+function CinematicPanel() {
+  return (
+    <div className="relative overflow-hidden bg-[hsl(228_14%_7%)] lg:min-h-screen">
+      <CinematicBackdrop />
 
       {/* On phones this is a brand band above the form, not a second screen to
           scroll past — so the display type shrinks and the supporting copy goes. */}
       <div className="relative flex h-full flex-col justify-between gap-4 px-6 py-8 lg:gap-10 lg:px-14 lg:py-16">
-        <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[hsl(158_35%_66%)]">
+        <Link
+          href="/"
+          className="self-start font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[hsl(158_35%_66%)] hover:underline"
+        >
           Showtracker
-        </div>
+        </Link>
         <div>
           <p className="font-serif italic font-normal leading-[0.9] tracking-[-0.03em] text-[hsl(60_10%_95%)] text-[30px] lg:text-[92px]">
             Every episode,
@@ -50,14 +62,7 @@ function CinematicPanel() {
           </p>
         </div>
         <div className="hidden font-mono text-[11px] tracking-[0.08em] text-[hsl(60_10%_95%_/_0.38)] lg:block">
-          <a
-            href="https://thetvdb.com"
-            target="_blank"
-            rel="noreferrer"
-            className="hover:underline"
-          >
-            Metadata from TheTVDB
-          </a>
+          <TvdbAttribution />
           {" · "}
           <LegalLinks />
         </div>

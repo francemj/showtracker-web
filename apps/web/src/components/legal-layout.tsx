@@ -23,6 +23,20 @@ export function LegalLinks({ className }: { className?: string }) {
   )
 }
 
+// TheTVDB's licence requires this credit wherever its metadata is shown.
+export function TvdbAttribution() {
+  return (
+    <a
+      href="https://thetvdb.com"
+      target="_blank"
+      rel="noreferrer"
+      className="hover:underline"
+    >
+      Metadata from TheTVDB
+    </a>
+  )
+}
+
 /**
  * Shell for the privacy policy and terms. These pages are linked from the app
  * store listings, so they render for signed-out visitors and stand alone
@@ -79,14 +93,7 @@ export function LegalLayout({
         </article>
 
         <footer className="mt-16 border-t border-border pt-6 font-mono text-[11px] text-muted-foreground">
-          <a
-            href="https://thetvdb.com"
-            target="_blank"
-            rel="noreferrer"
-            className="hover:underline"
-          >
-            Metadata from TheTVDB
-          </a>
+          <TvdbAttribution />
         </footer>
       </main>
     </div>

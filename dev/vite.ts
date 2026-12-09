@@ -81,8 +81,9 @@ export function serveStatic(app: Express) {
 
   app.use(express.static(distPath))
 
-  // fall through to index.html if the file doesn't exist
+  // index.html is the prerendered landing page, served for `/` above; every
+  // other path gets the bare app shell, as vercel.json does.
   app.use("*", (_req, res) => {
-    res.sendFile(path.resolve(distPath, "index.html"))
+    res.sendFile(path.resolve(distPath, "app.html"))
   })
 }
