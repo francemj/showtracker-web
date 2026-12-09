@@ -55,6 +55,11 @@ app.use(
   })
 )
 
+// An import batch carries a show's whole history, which for a long-running
+// show passes the default 100kb. Registered first, so the general parser below
+// sees the body already read and leaves it be.
+app.use("/api/import", express.json({ limit: "4mb" }))
+
 // JSON body parser
 app.use(
   express.json({

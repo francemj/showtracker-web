@@ -15,7 +15,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { User as UserIcon, LogOut, KeyRound, Trash2 } from "lucide-react"
+import { Link } from "wouter"
+import {
+  User as UserIcon,
+  LogOut,
+  KeyRound,
+  Trash2,
+  Upload,
+} from "lucide-react"
 import { useAuth, browserSupportsWebAuthn } from "@/lib/auth"
 import { apiRequest, queryClient } from "@/lib/queryClient"
 import { useToast } from "@/hooks/use-toast"
@@ -192,6 +199,24 @@ export default function Profile() {
           </CardContent>
         </Card>
       )}
+
+      <Card className="mt-6">
+        <CardHeader>
+          <CardTitle>Import history</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Bring your watched episodes and watchlist over from Trakt or TV
+            Time.
+          </p>
+          <Button variant="outline" asChild>
+            <Link href="/import" data-testid="link-import">
+              <Upload className="w-4 h-4 mr-2" />
+              Import from Trakt or TV Time
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
 
       {/* Sign out lives in the sidebar on desktop, which mobile doesn't show */}
       <Button

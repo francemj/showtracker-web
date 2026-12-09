@@ -5,7 +5,7 @@ import {
   renumber,
   type Episode,
   type ProgressRow,
-} from "./match"
+} from "./episode-match"
 
 const ep = (
   season: number,

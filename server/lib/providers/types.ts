@@ -93,6 +93,21 @@ export interface MetadataProvider {
     seasonNumber: number,
     options?: ProviderFetchOptions
   ): Promise<ProviderSeason>
+  /**
+   * The provider id of the show with this IMDb id, or null when the provider
+   * doesn't know it. How shows from other catalogues are found.
+   */
+  findByImdbId(imdbId: string): Promise<number | null>
   /** Whether a stored show (its `raw`) lists a specials season. */
   hasSpecials(raw: unknown): boolean
+}
+
+/** An upstream request the provider refused, with its HTTP status. */
+export class ProviderError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message)
+  }
 }

@@ -68,8 +68,7 @@ function HeroSection({
   const insets = useSafeAreaInsets()
   const sp = STATUS_COLORS.watching
   const next = show.nextEpisode
-  const backdropUri =
-    show.backdropPath ?? show.posterPath
+  const backdropUri = show.backdropPath ?? show.posterPath
 
   return (
     <View style={styles.heroContainer}>

@@ -1,8 +1,9 @@
 # Cutover from TMDB to TVDB
 
 Moves every show to TVDB ids and data, renumbering watch progress where the
-two catalogues number episodes differently. Matching rules are in `match.ts`;
-the runner is `remap.ts`.
+two catalogues number episodes differently. Matching rules are in
+`server/lib/episode-match.ts`, shared with history import; the runner is
+`remap.ts`.
 
 ## Before
 

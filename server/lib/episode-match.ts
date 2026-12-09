@@ -1,11 +1,14 @@
 /**
- * Matching TMDB-numbered episodes to TVDB's numbering. Pure, so the rules can
- * be tested without either catalogue.
+ * Matching another catalogue's episode numbers to TVDB's. Written for the move
+ * off TMDB and reused by history import (Trakt, TV Time). Pure, so the rules
+ * can be tested without either catalogue.
  *
- * Watch progress is stored as (season, episode). The two catalogues mostly
- * agree on those numbers, but not always: a split season, a double episode, a
- * renumbered pilot. Air dates are the one thing both record independently, so
- * a number is only trusted when the dates (or failing that, the titles) agree.
+ * Watch progress is stored as (season, episode). Catalogues mostly agree on
+ * those numbers, but not always: a split season, a double episode, a
+ * renumbered pilot. Air dates are the one thing each records independently,
+ * so a number is only trusted when the dates (or failing that, the titles)
+ * agree. Where the source knows neither, as with an import that carries only
+ * numbers, the numbers are taken as they are.
  */
 
 export interface Episode {
@@ -33,7 +36,7 @@ export interface Match {
   how: How
   /**
    * Further TVDB episodes the same watch covers: TVDB splits two-part
-   * episodes that TMDB lists as one double-length entry.
+   * episodes that other catalogues list as one double-length entry.
    */
   also?: { season: number; episode: number }[]
 }
@@ -87,8 +90,8 @@ function byNumber(a: Episode, b: Episode) {
  * Finds the TVDB episode for each (season, episode) the user has progress on.
  * Keys missing from the result could not be placed with confidence.
  *
- * @param watched the TMDB-numbered episodes with progress
- * @param stored  what we stored about every TMDB episode of the show
+ * @param watched the source-numbered episodes with progress
+ * @param stored  what the source says about each of its episodes
  * @param targets TVDB's episodes for the show
  */
 export function matchEpisodes(

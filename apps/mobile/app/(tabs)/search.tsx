@@ -21,7 +21,11 @@ import { useRouter, useNavigation } from "expo-router"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useBottomTabBarHeight } from "expo-router/js-tabs"
 import { apiRequest } from "@showtracker/api-client"
-import type { ShowSearchResult, UserShow, SearchResponse } from "@showtracker/shared"
+import type {
+  ShowSearchResult,
+  UserShow,
+  SearchResponse,
+} from "@showtracker/shared"
 import {
   useAppTheme,
   STATUS_COLORS,

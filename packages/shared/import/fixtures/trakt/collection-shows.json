@@ -1,0 +1,11 @@
+[
+  {
+    "last_collected_at": "2020-01-01T00:00:00.000Z",
+    "show": {
+      "title": "A Collected Show",
+      "year": 2015,
+      "ids": { "trakt": 9004, "slug": "a-collected-show", "tvdb": 300004, "imdb": null, "tmdb": 600004 }
+    },
+    "seasons": [{ "number": 1, "episodes": [{ "number": 1, "collected_at": "2020-01-01T00:00:00.000Z" }] }]
+  }
+]
