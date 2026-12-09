@@ -95,6 +95,13 @@ function errorHandler(
   res.status(status).json({ message: err.message || "Request failed" })
 }
 
+// Without this, a path no route matches falls through to the Vercel handler's
+// callback, which ends the invocation without a response: the request hangs
+// until the platform times it out with a 504.
+function notFound(_req: Request, res: Response) {
+  res.status(404).json({ message: "Not found" })
+}
+
 // Vercel serverless: init state and handler (export must be top-level)
 let appInitialized = false
 let initPromise: Promise<void> | null = null
@@ -104,6 +111,7 @@ async function initializeApp() {
   if (initPromise) return initPromise
   initPromise = (async () => {
     await registerRoutes(app)
+    app.use(notFound)
     app.use(errorHandler)
     appInitialized = true
   })()
@@ -122,6 +130,8 @@ if (!isVercel) {
   // Local development/production server mode
   ;(async () => {
     const server = await registerRoutes(app)
+    // Unknown API paths get a 404 here rather than the SPA's index.html below.
+    app.use("/api", notFound)
 
     // Dynamically import vite module only for local dev (uses import.meta which doesn't work in CommonJS)
     // vite.ts is in dev/ directory (not server/) because it needs ESM for @tailwindcss/vite
