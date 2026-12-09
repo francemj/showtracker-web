@@ -2,6 +2,7 @@ import React, { useState } from "react"
 import {
   View,
   Text,
+  Linking,
   TextInput,
   TouchableOpacity,
   StyleSheet,
@@ -16,6 +17,7 @@ import { StatusBar } from "expo-status-bar"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Ionicons } from "@expo/vector-icons"
 import { useAuth } from "../../lib/auth"
+import { PRIVACY_URL, TERMS_URL } from "../../components/LegalLinks"
 import {
   useAppTheme,
   SERIF_ITALIC,
@@ -256,6 +258,26 @@ export default function LoginScreen() {
               <Text style={[styles.message, { color: t.fg }]}>{notice}</Text>
             )}
 
+            {mode === "signUp" && (
+              <Text style={[styles.consent, { color: t.fgMuted }]}>
+                By creating an account you agree to the{" "}
+                <Text
+                  style={[styles.consentLink, { color: t.fg }]}
+                  onPress={() => Linking.openURL(TERMS_URL)}
+                >
+                  Terms
+                </Text>{" "}
+                and{" "}
+                <Text
+                  style={[styles.consentLink, { color: t.fg }]}
+                  onPress={() => Linking.openURL(PRIVACY_URL)}
+                >
+                  Privacy Policy
+                </Text>
+                .
+              </Text>
+            )}
+
             <TouchableOpacity
               style={[
                 styles.primaryBtn,
@@ -399,6 +421,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   message: { fontFamily: SANS, fontSize: 13, lineHeight: 19, marginTop: 14 },
+  consent: { fontFamily: SANS, fontSize: 12.5, lineHeight: 18, marginTop: 18 },
+  consentLink: { fontFamily: SANS_600 },
   primaryBtn: {
     borderRadius: 10,
     paddingVertical: 15,

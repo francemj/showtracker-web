@@ -7,6 +7,7 @@ import {
   Alert,
   Image,
   Platform,
+  ScrollView,
 } from "react-native"
 import { Text, ActivityIndicator } from "react-native-paper"
 import { useRouter } from "expo-router"
@@ -19,6 +20,7 @@ import {
   hasNotificationPermission,
 } from "../lib/notifications"
 import { startReminderRefresh } from "../lib/reminderRefresh"
+import { LegalLinks } from "../components/LegalLinks"
 import {
   useAppTheme,
   STATUS_COLORS,
@@ -135,7 +137,7 @@ export default function ProfileScreen() {
         <Text style={[styles.title, { color: t.fg }]}>Profile</Text>
       </View>
 
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.avatarRow}>
           {picture ? (
             <Image source={{ uri: picture }} style={styles.avatar} />
@@ -262,7 +264,9 @@ export default function ProfileScreen() {
             )}
           </TouchableOpacity>
         </View>
-      </View>
+
+        <LegalLinks />
+      </ScrollView>
     </View>
   )
 }
@@ -301,6 +305,7 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: CONTENT_MAX_WIDTH + SCREEN_PADDING * 2,
     alignSelf: "center",
+    paddingBottom: 40,
   },
   avatarRow: {
     alignItems: "center",
@@ -386,7 +391,7 @@ const styles = StyleSheet.create({
   },
   dangerZone: {
     marginTop: 32,
-    marginBottom: 40,
+    marginBottom: 24,
     borderWidth: 1,
     borderRadius: 12,
     padding: 16,

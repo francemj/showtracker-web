@@ -12,6 +12,8 @@ import { MobileTabBar } from "@/components/mobile-tab-bar"
 import { StatusValidationTrigger } from "@/components/status-validation-trigger"
 import AuthPage from "@/pages/auth"
 import ResetPassword from "@/pages/reset-password"
+import Privacy from "@/pages/privacy"
+import Terms from "@/pages/terms"
 import Dashboard from "@/pages/dashboard"
 import Search from "@/pages/search"
 import WantToWatch from "@/pages/want-to-watch"
@@ -49,6 +51,8 @@ const PAGE_TITLES: Record<string, string> = {
   "/completed": "Completed",
   "/stopped": "Stopped",
   "/profile": "Profile",
+  "/privacy": "Privacy Policy",
+  "/terms": "Terms of Service",
 }
 
 function AuthenticatedApp() {
@@ -69,6 +73,11 @@ function AuthenticatedApp() {
     if (title) document.title = `${title} · Showtracker`
     else if (!location.startsWith("/show/")) document.title = "Showtracker"
   }, [location])
+
+  // The app stores link here, so these render for anyone, signed in or not,
+  // without waiting on the session check.
+  if (location === "/privacy") return <Privacy />
+  if (location === "/terms") return <Terms />
 
   if (isLoading) {
     return (
