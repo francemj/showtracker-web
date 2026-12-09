@@ -41,6 +41,7 @@ import {
 import { CONTENT_MAX_WIDTH, SCREEN_PADDING } from "../../lib/layout"
 import { useHeroStatusBarStyle } from "../../lib/heroStatusBar"
 import { StatusBar } from "expo-status-bar"
+import { refreshEpisodeReminders } from "../../lib/notifications"
 import {
   STATUS_INVALIDATE_DELAY_MS,
   invalidateStatusRelatedQueries,
@@ -345,6 +346,20 @@ export default function ShowDetailScreen() {
       Alert.alert("Couldn't resume tracking", error.message),
   })
 
+  const setReminders = useMutation({
+    mutationFn: (enabled: boolean) =>
+      apiRequest("PATCH", `/api/user/shows/${id}/reminders`, { enabled }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["/api/shows", id] })
+      qc.invalidateQueries({ queryKey: ["/api/user/upcoming-episodes"] })
+      // A failed refresh leaves the old schedule, which the next app open
+      // or background run corrects.
+      refreshEpisodeReminders().catch(() => {})
+    },
+    onError: (error: Error) =>
+      Alert.alert("Couldn't change reminders", error.message),
+  })
+
   function confirmStopTracking(removesOutright: boolean) {
     Alert.alert(
       removesOutright ? "Remove from collection?" : "Stop tracking?",
@@ -396,6 +411,12 @@ export default function ShowDetailScreen() {
   // Nothing watched means there is no progress worth keeping, so leaving the
   // collection is a real removal rather than a move to Stopped.
   const removesOutright = (show.watchedEpisodes ?? 0) === 0
+  // Reminders only exist for shows that are followed, so the switch is offered
+  // there and nowhere else.
+  const remindersEnabled =
+    currentStatus === "watching" || currentStatus === "caught_up"
+      ? (show.userShow?.reminders ?? true)
+      : null
   const sp = currentStatus
     ? STATUS_COLORS[currentStatus]
     : STATUS_COLORS.want_to_watch
@@ -479,6 +500,11 @@ export default function ShowDetailScreen() {
                   setMoreMenuVisible(false)
                   resumeTracking.mutate()
                 }}
+                remindersEnabled={remindersEnabled}
+                onToggleReminders={() => {
+                  setMoreMenuVisible(false)
+                  setReminders.mutate(!remindersEnabled)
+                }}
               />
             </ImageBackground>
           ) : (
@@ -500,6 +526,11 @@ export default function ShowDetailScreen() {
                   setMoreMenuVisible(false)
                   resumeTracking.mutate()
                 }}
+                remindersEnabled={remindersEnabled}
+                onToggleReminders={() => {
+                  setMoreMenuVisible(false)
+                  setReminders.mutate(!remindersEnabled)
+                }}
               />
             </View>
           )}
@@ -515,6 +546,11 @@ export default function ShowDetailScreen() {
                 <Text style={styles.statusChipText}>
                   {STATUS_LABELS[currentStatus].toUpperCase()}
                 </Text>
+              </View>
+            )}
+            {remindersEnabled === false && (
+              <View style={styles.darkChip}>
+                <Text style={styles.darkChipText}>REMINDERS OFF</Text>
               </View>
             )}
             {show.firstAirDate && (
@@ -897,6 +933,8 @@ function BackdropChrome({
   removesOutright,
   onStop,
   onResume,
+  remindersEnabled,
+  onToggleReminders,
 }: {
   onBack: () => void
   onMore: () => void
@@ -908,6 +946,8 @@ function BackdropChrome({
   removesOutright: boolean
   onStop: () => void
   onResume: () => void
+  remindersEnabled: boolean | null
+  onToggleReminders: () => void
 }) {
   return (
     <View style={[styles.backdropNav, { paddingTop: insets.top + 12 }]}>
@@ -935,6 +975,16 @@ function BackdropChrome({
           </TouchableOpacity>
         }
       >
+        {remindersEnabled != null && (
+          <Menu.Item
+            title={
+              remindersEnabled
+                ? "Turn off episode reminders"
+                : "Turn on episode reminders"
+            }
+            onPress={onToggleReminders}
+          />
+        )}
         {isInCollection && (
           <CollectionMenuItems
             isStopped={isStopped}

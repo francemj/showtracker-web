@@ -2,6 +2,8 @@ import { describe, it } from "node:test"
 import assert from "node:assert/strict"
 import {
   MAX_REMINDERS,
+  airingThisWeek,
+  describeShowDay,
   planReminders,
   type UpcomingEpisode,
 } from "./episode-reminders"
@@ -16,10 +18,12 @@ function episode(overrides: Partial<UpcomingEpisode> = {}): UpcomingEpisode {
   return {
     showId: "show-a",
     showName: "MobLand",
+    posterPath: "/mobland.jpg",
     season: 1,
     episode: 3,
     name: "Jigsaw Puzzle",
     airDate: "2026-12-10",
+    reminders: true,
     ...overrides,
   }
 }
@@ -133,5 +137,102 @@ describe("planReminders", () => {
   it("plans the same reminders from the same episodes", () => {
     const input = [episode(), episode({ showId: "show-b", episode: 1 })]
     assert.deepEqual(planReminders(input, NOW), planReminders(input, NOW))
+  })
+
+  it("plans nothing for a show the user has muted", () => {
+    const reminders = planReminders(
+      [
+        episode({ showId: "muted", reminders: false }),
+        episode({ showId: "loud" }),
+      ],
+      NOW
+    )
+    assert.deepEqual(
+      reminders.map((r) => r.showId),
+      ["loud"]
+    )
+  })
+})
+
+describe("describeShowDay", () => {
+  const day = (episodes: UpcomingEpisode[]) =>
+    airingThisWeek(episodes, NOW)[0].shows[0]
+
+  it("names a single episode when it has a real title", () => {
+    assert.equal(describeShowDay(day([episode()])), "S1 E3 · Jigsaw Puzzle")
+    assert.equal(
+      describeShowDay(day([episode({ name: "Episode 3" })])),
+      "S1 E3"
+    )
+  })
+
+  it("ranges a run of episodes and counts them", () => {
+    const run = [1, 2, 3].map((n) => episode({ episode: n }))
+    assert.equal(describeShowDay(day(run)), "S1 E1–E3 · 3 episodes")
+  })
+
+  it("only counts episodes that aren't one run", () => {
+    const scattered = [episode({ episode: 1 }), episode({ episode: 5 })]
+    assert.equal(describeShowDay(day(scattered)), "2 episodes")
+  })
+})
+
+describe("airingThisWeek", () => {
+  it("groups today through six days out by day, then by show", () => {
+    const week = airingThisWeek(
+      [
+        episode({ showId: "b", showName: "Stick", airDate: "2026-12-08" }),
+        episode({ showId: "a", showName: "Andor", airDate: "2026-12-08" }),
+        episode({
+          showId: "c",
+          showName: "Slow Horses",
+          airDate: "2026-12-09",
+        }),
+        episode({ showId: "d", showName: "Severance", airDate: "2026-12-14" }),
+      ],
+      NOW
+    )
+
+    assert.deepEqual(
+      week.map((d) => [
+        d.airDate,
+        d.relativeLabel,
+        d.shows.map((s) => s.showName),
+      ]),
+      [
+        ["2026-12-08", "Today", ["Andor", "Stick"]],
+        ["2026-12-09", "Tomorrow", ["Slow Horses"]],
+        ["2026-12-14", null, ["Severance"]],
+      ]
+    )
+  })
+
+  it("includes today's episodes even after reminder time has passed", () => {
+    const evening = new Date(2026, 11, 8, 21, 0)
+    assert.equal(
+      airingThisWeek([episode({ airDate: "2026-12-08" })], evening).length,
+      1
+    )
+  })
+
+  it("leaves out yesterday and anything a week or more away", () => {
+    const week = airingThisWeek(
+      [
+        episode({ showId: "past", airDate: "2026-12-07" }),
+        episode({ showId: "edge", airDate: "2026-12-15" }),
+      ],
+      NOW
+    )
+    assert.deepEqual(week, [])
+  })
+
+  it("keeps muted shows, since muting reminders isn't unfollowing", () => {
+    const week = airingThisWeek([episode({ reminders: false })], NOW)
+    assert.equal(week[0].shows[0].reminders, false)
+  })
+
+  it("carries the poster for the row", () => {
+    const week = airingThisWeek([episode()], NOW)
+    assert.equal(week[0].shows[0].posterPath, "/mobland.jpg")
   })
 })

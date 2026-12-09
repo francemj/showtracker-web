@@ -1,6 +1,13 @@
 import { useQuery } from "@tanstack/react-query"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ShowWithProgress, isEpisodeAired } from "@shared/schema"
+import {
+  ShowWithProgress,
+  UpcomingEpisode,
+  airingThisWeek,
+  describeShowDay,
+  formatAirDate,
+  isEpisodeAired,
+} from "@shared/schema"
 import { imageUrl } from "@shared/images"
 import { Link, useLocation } from "wouter"
 import { apiRequest } from "@/lib/queryClient"
@@ -12,6 +19,75 @@ import { queryClient } from "@/lib/queryClient"
 import { useToast } from "@/hooks/use-toast"
 
 const LIMIT = 10
+
+function ThisWeek({
+  upcoming,
+  isLoading,
+}: {
+  upcoming: UpcomingEpisode[] | undefined
+  isLoading: boolean
+}) {
+  if (isLoading) {
+    return (
+      <div className="mt-10">
+        <Skeleton className="h-8 w-36 mb-4" />
+        <Skeleton className="h-16 w-full max-w-xl" />
+      </div>
+    )
+  }
+
+  const days = upcoming ? airingThisWeek(upcoming, new Date()) : []
+  if (!days.length) return null
+
+  return (
+    <div className="mt-10" data-testid="section-this-week">
+      <h2 className="font-serif font-normal text-[32px] leading-none tracking-[-0.02em] text-foreground pb-4">
+        This week
+      </h2>
+      <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+        {days.map((day) => (
+          <div key={day.airDate}>
+            <p className="font-mono text-[10.5px] text-muted-foreground uppercase tracking-[0.12em] font-medium mb-2.5">
+              {day.relativeLabel ??
+                formatAirDate(day.airDate, {
+                  weekday: "long",
+                  month: "short",
+                  day: "numeric",
+                })}
+            </p>
+            <div className="flex flex-col gap-2.5">
+              {day.shows.map((show) => (
+                <Link
+                  key={show.showId}
+                  href={`/show/${show.showId}`}
+                  className="flex items-center gap-3 group"
+                >
+                  <img
+                    src={
+                      imageUrl(show.posterPath, "w185") ??
+                      "/placeholder-poster.svg"
+                    }
+                    alt=""
+                    className="w-10 h-[60px] rounded-md object-cover bg-muted shrink-0"
+                    loading="lazy"
+                  />
+                  <div className="min-w-0">
+                    <p className="font-sans font-semibold text-[14px] leading-snug truncate text-foreground group-hover:underline">
+                      {show.showName}
+                    </p>
+                    <p className="font-mono text-[11.5px] text-muted-foreground mt-0.5 truncate">
+                      {describeShowDay(show)}
+                    </p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 function PosterRow({
   title,
@@ -145,6 +221,10 @@ export default function Dashboard() {
     completedShows: number
     episodesWatched: number
   }>({ queryKey: ["/api/stats"] })
+
+  const { data: upcoming, isLoading: upcomingLoading } = useQuery<
+    UpcomingEpisode[]
+  >({ queryKey: ["/api/user/upcoming-episodes"] })
 
   const { data: watchingData, isLoading: watchingLoading } = useQuery<{
     shows: ShowWithProgress[]
@@ -410,6 +490,8 @@ export default function Dashboard() {
           </div>
         ))}
       </div>
+
+      <ThisWeek upcoming={upcoming} isLoading={upcomingLoading} />
 
       {/* Poster rows */}
       <PosterRow
