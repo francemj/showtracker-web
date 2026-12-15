@@ -219,10 +219,19 @@ function imdbIdOf(remoteIds: TvdbRemoteId[] | undefined): string | null {
   return remoteIds?.find((r) => r.sourceName === "IMDB")?.id || null
 }
 
-/** English artwork first, then artwork with no text, then anything; best score. */
-function pickArtwork(artworks: TvdbArtwork[], type: number): string | null {
-  const rank = (a: TvdbArtwork) =>
-    a.language === LANGUAGE ? 0 : a.language == null ? 1 : 2
+/**
+ * The best-scored artwork of a type, taking languages in the order given and
+ * any other language last. Null is artwork with no text on it.
+ */
+function pickArtwork(
+  artworks: TvdbArtwork[],
+  type: number,
+  languages: (string | null)[]
+): string | null {
+  const rank = (a: TvdbArtwork) => {
+    const i = languages.indexOf(a.language ?? null)
+    return i === -1 ? languages.length : i
+  }
   const best = artworks
     .filter((a) => a.type === type && a.image)
     .sort((a, b) => rank(a) - rank(b) || (b.score ?? 0) - (a.score ?? 0))[0]
@@ -272,6 +281,11 @@ function toShow(
   delete raw.characters
   delete raw.artworks
   delete raw.trailers
+  // TVDB lists a specials season for many shows that have no specials, so
+  // the stored copy keeps it only when it holds episodes. hasSpecials reads it.
+  if (!episodes.some((e) => e.seasonNumber === 0)) {
+    raw.seasons = series.seasons?.filter((s) => s.number !== 0)
+  }
 
   return {
     providerId: series.id,
@@ -279,8 +293,11 @@ function toShow(
     name: displayName(name),
     overview: overview ?? null,
     posterPath:
-      pickArtwork(artworks, ARTWORK_POSTER) ?? artworkUrl(series.image),
-    backdropPath: pickArtwork(artworks, ARTWORK_BACKGROUND),
+      pickArtwork(artworks, ARTWORK_POSTER, [LANGUAGE, null]) ??
+      artworkUrl(series.image),
+    // A background tagged English usually has the title logo printed on it,
+    // so textless ones come first.
+    backdropPath: pickArtwork(artworks, ARTWORK_BACKGROUND, [null, LANGUAGE]),
     firstAirDate: series.firstAired || null,
     // TVDB has no user rating; its score is a popularity hint with no scale.
     voteAverage: null,

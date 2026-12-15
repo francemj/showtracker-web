@@ -90,6 +90,7 @@ const series = {
     { type: 2, image: "https://a/poster-en.jpg", language: "eng", score: 10 },
     { type: 3, image: "https://a/bg-low.jpg", language: null, score: 1 },
     { type: 3, image: "https://a/bg-high.jpg", language: null, score: 50 },
+    { type: 3, image: "https://a/bg-logo.jpg", language: "eng", score: 900 },
   ],
   translations: {
     nameTranslations: [
@@ -130,7 +131,7 @@ function serve(episodePages: unknown[][] = [[]]) {
 }
 
 describe("tvdbProvider.getShow", () => {
-  it("prefers English names and artwork over the original language", async () => {
+  it("prefers English names and posters, and textless backgrounds", async () => {
     serve()
     const show = await tvdbProvider.getShow(series.id)
 
@@ -204,6 +205,16 @@ describe("tvdbProvider.getShow", () => {
     assert.equal(raw.id, 121361)
     assert.equal(raw.characters, undefined)
     assert.equal(raw.artworks, undefined)
+  })
+
+  it("keeps the specials season only when it has episodes", async () => {
+    serve([[episode(1, 1)]])
+    const empty = await tvdbProvider.getShow(series.id)
+    assert.equal(tvdbProvider.hasSpecials(empty.raw), false)
+
+    serve([[episode(0, 1), episode(1, 1)]])
+    const listed = await tvdbProvider.getShow(series.id, { forceRefresh: true })
+    assert.equal(tvdbProvider.hasSpecials(listed.raw), true)
   })
 
   it("falls back to the original name and the series image", async () => {
